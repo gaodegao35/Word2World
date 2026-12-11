@@ -1,0 +1,73 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}W2W{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="header-left">
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu">☰</button>
+      </div>
+      <div class="header-center">
+        <a href="{% url 'w2w_main' %}">W2W</a>
+      </div>
+      <div class="header-right">
+        <div class="notif-wrap">
+          <a href="{% url 'notifications' %}" class="notif-btn" aria-label="Notifications">🔔</a>
+          {% if unread_notifications %}<span class="notif-badge">{{ unread_notifications }}</span>{% endif %}
+        </div>
+        <a href="{% url 'profile' %}" class="profile-photo-link" title="Profile">
+          {% if user_profile.avatar_url %}
+            <img src="{{ user_profile.avatar_url }}" alt="">
+          {% else %}
+            {{ user_profile.display_name|default:user.username|slice:":1"|upper }}
+          {% endif %}
+        </a>
+      </div>
+    </header>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar">
+      <button type="button" class="sidebar-close" id="sidebarClose" aria-label="Close">×</button>
+      <nav class="sidebar-nav">
+        <a href="{% url 'w2w_tutorial' %}">W2W (Tutorial)</a>
+        <a href="{% url 'feed' %}">Community</a>
+        <a href="{% url 'chat_main' %}">Chat</a>
+        <div class="sidebar-bottom">
+          <a href="{% url 'settings' %}">Settings</a>
+        </div>
+      </nav>
+    </aside>
+
+    <main class="discord-main">
+      <div class="main-content">
+        {% if messages %}
+          <ul class="messages">
+            {% for message in messages %}
+              <li class="{{ message.tags }}">{{ message }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+  <script>
+    (function() {
+      var menuBtn = document.getElementById('menuBtn');
+      var sidebar = document.getElementById('sidebar');
+      var overlay = document.getElementById('sidebarOverlay');
+      var closeBtn = document.getElementById('sidebarClose');
+      if (menuBtn) menuBtn.addEventListener('click', function() { sidebar.classList.add('open'); overlay.classList.add('open'); });
+      if (overlay) overlay.addEventListener('click', function() { sidebar.classList.remove('open'); overlay.classList.remove('open'); });
+      if (closeBtn) closeBtn.addEventListener('click', function() { sidebar.classList.remove('open'); overlay.classList.remove('open'); });
+    })();
+  </script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

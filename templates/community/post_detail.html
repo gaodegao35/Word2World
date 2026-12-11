@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+{% block title %}Post — W2W{% endblock %}
+{% block content %}
+<div class="card">
+  <a href="{% url 'feed' %}" class="btn btn-ghost" style="align-self: flex-start; margin-bottom: 16px;">← Back to Community</a>
+  <div class="post-header" style="justify-content: space-between; align-items: flex-start;">
+    <div class="community-post-author-wrap">
+      <a href="{% url 'user_profile' post.author.id %}" class="community-post-avatar" aria-label="{{ post.author.profile.display_name|default:post.author.username }}">
+        {% if post.author.profile.avatar_url %}
+          <img src="{{ post.author.profile.avatar_url }}" alt="{{ post.author.profile.display_name|default:post.author.username }}">
+        {% else %}
+          <span>{{ post.author.profile.display_name|default:post.author.username|slice:":1"|upper }}</span>
+        {% endif %}
+      </a>
+      <div>
+        <a href="{% url 'user_profile' post.author.id %}">{{ post.author.profile.display_name|default:post.author.username }}</a>
+        <div class="community-lang-badges">
+          {% for lang_name in post.language_names %}
+            <span class="community-lang-badge">{{ lang_name }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <span class="post-date">{{ post.created_at|date:"M j, Y H:i" }}</span>
+    {% if post.author == user %}
+      <form method="post" action="{% url 'delete_post' post.id %}" style="margin-left: auto;" onsubmit="return confirm('Delete this post?');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-ghost btn-sm">Delete</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="post-content" style="margin-bottom: 12px;">{{ post.content }}</div>
+
+  {% with image_list=post.image_attachments.all media_list=post.media_attachments.all %}
+  {% if image_list or media_list %}
+    <div class="post-media-list" style="display: grid; gap: 8px; margin-bottom: 12px;">
+      {% for media in image_list %}
+        {% if media.file %}
+          <img src="{{ media.file.url }}" alt="Post image" style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+        {% endif %}
+      {% endfor %}
+      {% for media in media_list %}
+        {% if media.file %}
+          {% if media.media_type == 'video' %}
+            <video controls style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+              <source src="{{ media.file.url }}">
+            </video>
+          {% elif media.media_type == 'audio' %}
+            <audio controls style="width: 100%;">
+              <source src="{{ media.file.url }}">
+            </audio>
+          {% endif %}
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% endif %}
+  {% endwith %}
+
+  <div class="post-actions-row">
+    <form method="post" action="{% url 'toggle_like' post.id %}?next={{ request.path }}" style="display: inline;" class="js-like-form">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-ghost btn-sm js-like-button" aria-pressed="{% if liked %}true{% else %}false{% endif %}">{% if liked %}❤️{% else %}🤍{% endif %} {{ post.likes.count }}</button>
+    </form>
+    <span class="community-translate-wrap community-post-translate-wrap">
+      <button type="button" class="btn btn-ghost btn-sm community-post-translate-btn community-msg-translate" data-text="{{ post.content|escape }}" data-target="post-trans-main" title="Choose language and translate" aria-label="Choose translation language" aria-haspopup="listbox" aria-expanded="false" aria-controls="community-trans-menu-post-main">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M17 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M7 23l-4-4 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Translate</span>
+      </button>
+      <div class="chat-translate-menu community-translate-menu" id="community-trans-menu-post-main" aria-label="Translation language options">
+        <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ user_learning_lang|escape }}">Learning ({{ user_learning_lang }})</button>
+        <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ user_native_lang|escape }}">Native ({{ user_native_lang }})</button>
+        <div class="chat-translate-divider"></div>
+        {% for lang in supported_translate_langs %}
+          <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ lang|escape }}">{{ lang }}</button>
+        {% endfor %}
+      </div>
+    </span>
+    <span class="post-date">Comments {{ comments|length }}</span>
+  </div>
+  <div class="post-translation" id="post-trans-main" style="display: none; margin-top: 8px; padding: 8px; background: var(--bg-tertiary); border-radius: 4px; font-size: 14px; color: var(--text-muted);"></div>
+</div>
+
+<div class="card">
+  <h4 style="margin: 0 0 12px;">Comments</h4>
+  {% for c in comments %}
+    <div style="padding: 8px 0; border-bottom: 1px solid var(--border);">
+      <div class="community-comment-item">
+        <a href="{% url 'user_profile' c.author.id %}" class="community-comment-avatar" aria-label="{{ c.author.profile.display_name|default:c.author.username }}">
+          {% if c.author.profile.avatar_url %}
+            <img src="{{ c.author.profile.avatar_url }}" alt="{{ c.author.profile.display_name|default:c.author.username }}">
+          {% else %}
+            <span>{{ c.author.profile.display_name|default:c.author.username|slice:":1"|upper }}</span>
+          {% endif %}
+        </a>
+        <div class="community-comment-main">
+          <a href="{% url 'user_profile' c.author.id %}" class="community-comment-author">{{ c.author.profile.display_name|default:c.author.username }}</a>
+          <span class="community-comment-text">{{ c.content }}</span>
+        </div>
+        <div class="community-translate-wrap" style="margin-left: auto;">
+          <button type="button" class="translate-icon-btn community-icon-translate-btn community-msg-translate" data-text="{{ c.content|escape }}" data-target="comment-trans-{{ c.id }}" title="Choose language and translate" aria-label="Choose translation language" aria-haspopup="listbox" aria-expanded="false" aria-controls="community-trans-menu-comment-{{ c.id }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M17 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M7 23l-4-4 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div class="chat-translate-menu community-translate-menu" id="community-trans-menu-comment-{{ c.id }}" aria-label="Translation language options">
+            <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ user_learning_lang|escape }}">Learning ({{ user_learning_lang }})</button>
+            <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ user_native_lang|escape }}">Native ({{ user_native_lang }})</button>
+            <div class="chat-translate-divider"></div>
+            {% for lang in supported_translate_langs %}
+              <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ lang|escape }}">{{ lang }}</button>
+            {% endfor %}
+          </div>
+        </div>
+        <span style="font-size: 12px; color: var(--text-muted);">{{ c.created_at|date:"M j, H:i" }}</span>
+        {% if c.author == user %}
+          <form method="post" action="{% url 'delete_comment' c.id %}" style="margin-left: auto;" onsubmit="return confirm('Delete this comment?');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm">Delete</button>
+          </form>
+        {% endif %}
+      </div>
+      <div class="comment-translation" id="comment-trans-{{ c.id }}" style="display: none;"></div>
+    </div>
+  {% endfor %}
+
+  <form method="post" style="margin-top: 12px;" class="community-comment-form">
+    {% csrf_token %}
+    <input type="text" name="comment" placeholder="Write a comment…" maxlength="500" required>
+    <button type="submit" class="btn btn-primary">Comment</button>
+  </form>
+</div>
+
+<script>
+function getCookie(n){var c=document.cookie.match('(^| )'+n+'=([^;]+)');return c?decodeURIComponent(c[2]):null;}
+function closeCommunityTranslateMenus() {
+  // Close any open translate dropdown before opening another one.
+  document.querySelectorAll('.community-translate-wrap.open').forEach(function(wrap) {
+    wrap.classList.remove('open');
+    var btn = wrap.querySelector('.community-msg-translate');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function positionCommunityTranslateMenu(wrap, menu) {
+  if (!wrap || !menu) return;
+  var viewportPadding = 8;
+  var offset = 'calc(100% + 6px)';
+
+  menu.style.left = 'auto';
+  menu.style.right = '0';
+  menu.style.top = offset;
+  menu.style.bottom = 'auto';
+  menu.style.maxHeight = '';
+
+  var rect = menu.getBoundingClientRect();
+  var wrapRect = wrap.getBoundingClientRect();
+
+  if (rect.right > window.innerWidth - viewportPadding) {
+    menu.style.right = 'auto';
+    menu.style.left = '0';
+    rect = menu.getBoundingClientRect();
+  }
+  if (rect.left < viewportPadding) {
+    menu.style.left = 'auto';
+    menu.style.right = '0';
+    rect = menu.getBoundingClientRect();
+  }
+
+  var spaceBelow = window.innerHeight - wrapRect.bottom - viewportPadding;
+  var spaceAbove = wrapRect.top - viewportPadding;
+  if (rect.bottom > window.innerHeight - viewportPadding && spaceAbove > spaceBelow) {
+    menu.style.top = 'auto';
+    menu.style.bottom = offset;
+    menu.style.maxHeight = Math.max(0, Math.floor(spaceAbove - 14)) + 'px';
+  } else {
+    menu.style.top = offset;
+    menu.style.bottom = 'auto';
+    menu.style.maxHeight = Math.max(0, Math.floor(spaceBelow - 14)) + 'px';
+  }
+}
+
+function repositionOpenCommunityTranslateMenus() {
+  document.querySelectorAll('.community-translate-wrap.open').forEach(function(wrap) {
+    var menu = wrap.querySelector('.community-translate-menu');
+    positionCommunityTranslateMenu(wrap, menu);
+  });
+}
+
+function translateCommunityText(btn, targetLang) {
+  // Send the selected target language to the shared translate endpoint.
+  var text = btn.getAttribute('data-text');
+  var target = document.getElementById(btn.getAttribute('data-target'));
+  if (!text || !target || !targetLang) return;
+  target.style.display = 'block';
+  target.textContent = 'Translating to ' + targetLang + '...';
+  fetch('/community/translate/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': getCookie('csrftoken'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text, target_lang: targetLang })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    target.textContent = (d.translated ? ('Translated to ' + targetLang + ': ' + d.translated) : (d.error || 'Translation failed.'));
+  }).catch(function(){ target.textContent = 'Request failed.'; });
+}
+
+document.querySelectorAll('.community-translate-wrap').forEach(function(wrap){
+  var btn = wrap.querySelector('.community-msg-translate');
+  var menu = wrap.querySelector('.community-translate-menu');
+  if (!btn || !menu) return;
+
+  btn.addEventListener('click', function(e){
+    e.preventDefault();
+    var isOpen = wrap.classList.contains('open');
+    closeCommunityTranslateMenus();
+    if (!isOpen) {
+      wrap.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+      positionCommunityTranslateMenu(wrap, menu);
+    }
+  });
+
+  menu.querySelectorAll('.community-translate-option').forEach(function(option){
+    option.addEventListener('click', function(e){
+      e.preventDefault();
+      var lang = option.getAttribute('data-lang');
+      closeCommunityTranslateMenus();
+      translateCommunityText(btn, lang);
+    });
+  });
+});
+
+document.addEventListener('click', function(e){
+  if (!e.target.closest('.community-translate-wrap')) closeCommunityTranslateMenus();
+});
+
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') closeCommunityTranslateMenus();
+});
+
+window.addEventListener('resize', repositionOpenCommunityTranslateMenus);
+window.addEventListener('scroll', repositionOpenCommunityTranslateMenus, true);
+
+document.querySelectorAll('.js-like-form').forEach(function(form){
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var button = form.querySelector('.js-like-button');
+    if (!button) return;
+    if (button.disabled) return;
+    button.disabled = true;
+
+    fetch(form.action, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken'),
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    }).then(function(r){ return r.json(); }).then(function(data){
+      if (!data || !data.ok) return;
+      var liked = !!data.liked;
+      var count = Number(data.like_count || 0);
+      button.textContent = (liked ? '❤️' : '🤍') + ' ' + count;
+      button.setAttribute('aria-pressed', liked ? 'true' : 'false');
+    }).catch(function(){
+      // Fallback to full submit on request failure.
+      form.submit();
+    }).finally(function(){
+      button.disabled = false;
+    });
+  });
+});
+</script>
+{% endblock %}

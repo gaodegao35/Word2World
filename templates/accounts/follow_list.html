@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} — W2W{% endblock %}
+{% block content %}
+<div class="card">
+  {% if back_user_id %}
+    <a href="{% url 'user_profile' back_user_id %}" class="btn btn-ghost" style="align-self: flex-start; margin-bottom: 16px;">← Back to profile</a>
+  {% else %}
+    <a href="{% url 'profile' %}" class="btn btn-ghost" style="align-self: flex-start; margin-bottom: 16px;">← Back to profile</a>
+  {% endif %}
+  <h2 style="margin: 0 0 16px;">{{ title }}</h2>
+  <ul style="list-style: none; padding: 0;">
+    {% for u in users %}
+      <li style="padding: 12px 0; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px;">
+        <a href="{% url 'user_profile' u.id %}" style="font-weight: 600;">{{ u.profile.display_name|default:u.username }}</a>
+        <span style="color: var(--text-muted); font-size: 14px;">@{{ u.username }}</span>
+      </li>
+    {% empty %}
+      <li style="color: var(--text-muted);">No one yet.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

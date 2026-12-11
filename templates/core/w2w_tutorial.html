@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}W2W Tutorial{% endblock %}
+{% block content %}
+<a href="{% url 'w2w_main' %}" class="btn btn-ghost" style="align-self: flex-start; margin-bottom: 16px;">← Back</a>
+<div style="display: flex; flex-direction: column; align-items: center; width: 100%;">
+<div class="card" style="max-width: 640px; width: 100%;">
+  <h2 style="margin: 0 0 16px;">W2W Tutorial</h2>
+  <p>Welcome to <strong>Word to World (W2W)</strong>. This app helps you practice languages with real people.</p>
+  <h3 style="margin: 20px 0 8px;">How it works</h3>
+  <ul style="color: var(--text-muted); line-height: 1.8;">
+    <li><strong>W2W (main)</strong> — Click the big W2W in the header to start a random match. You'll be paired with someone to speak with.</li>
+    <li><strong>Community</strong> — Browse posts by language or from people you follow. Search by content or username.</li>
+    <li><strong>Chat</strong> — Message friends. Search by nickname or username to start a conversation.</li>
+    <li><strong>Profile</strong> — Click your photo in the header to edit your profile, see followers/following, and manage your posts.</li>
+    <li><strong>Notifications</strong> — Click the bell icon for follow requests, likes, and messages.</li>
+    <li><strong>Settings</strong> — Log out, delete account, or choose what to get notified about.</li>
+  </ul>
+  <p style="margin-top: 24px;">
+    <a href="{% url 'w2w_main' %}" class="btn btn-primary">Start real W2W match →</a>
+  </p> 
+</div>
+</div>
+{% endblock %}

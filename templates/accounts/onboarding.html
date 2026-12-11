@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block title %}Welcome — set up your profile — W2W{% endblock %}
+{% block content %}
+<div class="onboarding-page">
+  <div class="card onboarding-card">
+    <header class="onboarding-header">
+      <p class="onboarding-kicker">First-time setup</p>
+      <h1 class="onboarding-title">Complete your profile</h1>
+      <p class="onboarding-lead">
+        A few details help us connect you with the right language partners, personalize your experience,
+        and make your profile ready for the community.
+      </p>
+    </header>
+
+    <ul class="onboarding-benefits" aria-label="Why this matters">
+      <li><strong>Partners</strong> — we match you using languages you speak and want to practice.</li>
+      <li><strong>Personalization</strong> — your level and goals shape what works best for you.</li>
+      <li><strong>Community</strong> — a display name and email make your account usable everywhere on W2W.</li>
+    </ul>
+
+    <form method="post" action="{% url 'onboarding' %}" class="onboarding-form" novalidate>
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+        <ul class="errorlist onboarding-errors">
+          {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+
+      <section class="onboarding-section" aria-labelledby="onb-account">
+        <h2 id="onb-account" class="onboarding-section-title">Account</h2>
+        <div class="form-group">
+          <label for="{{ form.email.id_for_label }}">{{ form.email.label }} <span class="profile-edit-req">*</span></label>
+          {{ form.email }}
+          {{ form.email.errors }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.nickname.id_for_label }}">{{ form.nickname.label }} <span class="profile-edit-req">*</span></label>
+          {{ form.nickname }}
+          {% if form.nickname.help_text %}<p class="profile-edit-hint">{{ form.nickname.help_text }}</p>{% endif %}
+          {{ form.nickname.errors }}
+        </div>
+      </section>
+
+      <section class="onboarding-section" aria-labelledby="onb-lang">
+        <h2 id="onb-lang" class="onboarding-section-title">Languages</h2>
+        <p class="profile-edit-hint">This is the minimum we need to help you find partners and set your level.</p>
+        <div class="form-group">
+          <label for="{{ form.native_lang.id_for_label }}">{{ form.native_lang.label }} <span class="profile-edit-req">*</span></label>
+          {{ form.native_lang }}
+          {% if form.native_lang.help_text %}<p class="profile-edit-hint">{{ form.native_lang.help_text }}</p>{% endif %}
+          {{ form.native_lang.errors }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.learning_langs.id_for_label }}">{{ form.learning_langs.label }}</label>
+          {{ form.learning_langs }}
+          {% if form.learning_langs.help_text %}<p class="profile-edit-hint">{{ form.learning_langs.help_text }}</p>{% endif %}
+          {{ form.learning_langs.errors }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.language_level.id_for_label }}">{{ form.language_level.label }} <span class="profile-edit-req">*</span></label>
+          {{ form.language_level }}
+          {% if form.language_level.help_text %}<p class="profile-edit-hint">{{ form.language_level.help_text }}</p>{% endif %}
+          {{ form.language_level.errors }}
+        </div>
+      </section>
+
+      <div class="onboarding-actions">
+        <button type="submit" class="btn btn-primary">Continue to Tutorial</button>
+      </div>
+      <p class="onboarding-footnote">You can add a photo, bio, and more anytime under Profile → Edit profile.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

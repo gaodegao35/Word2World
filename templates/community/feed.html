@@ -1,0 +1,716 @@
+{% extends 'base.html' %}
+{% block title %}Community — W2W{% endblock %}
+{% block content %}
+<div class="community-page-header">
+  <h2 style="margin: 0; font-size: 20px; font-weight: 600;">Community</h2>
+  <button type="button" class="btn btn-primary community-create-post-btn" id="openCreatePostModal">+ Create post</button>
+</div>
+
+<form method="get" id="communityFilterForm" class="card community-filter-panel">
+  <div class="community-filter-panel-title">Filters</div>
+
+  <div class="community-filter-main">
+    <div class="search-wrap community-filter-search-wrap">
+      <input type="search" name="q" id="communitySearch" value="{{ query }}" placeholder="Search content, nickname, or username..." autocomplete="off" style="max-width: 100%;">
+      <ul class="search-suggestions" id="communitySuggestions" style="display: none;"></ul>
+    </div>
+
+    <div class="community-filter-inline-group">
+      <div class="community-filter-dropdown-row">
+        <span class="community-filter-label">Feed</span>
+        <details class="community-filter-dropdown" id="communitySectionDropdown">
+          <summary>
+            <span id="communitySectionSummary">{% if section == 'following' %}Following{% else %}Global{% endif %}</span>
+          </summary>
+          <div class="community-filter-dropdown-menu community-filter-dropdown-menu-compact">
+            <button type="button" class="community-filter-dropdown-action {% if section == 'global' %}is-selected{% endif %}" data-section-option="global">Global</button>
+            <button type="button" class="community-filter-dropdown-action {% if section == 'following' %}is-selected{% endif %}" data-section-option="following">Following</button>
+          </div>
+          <input type="hidden" name="section" id="communitySectionInput" value="{% if section == 'following' %}following{% else %}global{% endif %}">
+        </details>
+      </div>
+
+      <div class="community-filter-dropdown-row">
+        <span class="community-filter-label">Languages</span>
+        <details class="community-filter-dropdown">
+          <summary>
+            <span>Language</span>
+            <span class="community-filter-count-badge" id="communityLanguageCountBadge">{% if lang_filters %}{{ lang_filters|length }}{% endif %}</span>
+          </summary>
+          <div class="community-filter-dropdown-menu">
+            {% for code, name in community_language_choices %}
+              <label class="community-filter-dropdown-item">
+                <input type="checkbox" class="js-language-filter-checkbox" name="langs" value="{{ code }}" {% if code in lang_filters %}checked{% endif %}>
+                <span>{{ name }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </details>
+      </div>
+
+      <div class="community-filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm">Apply filters</button>
+        <a href="{% url 'feed' %}" class="btn btn-ghost btn-sm">Reset</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="community-active-filters" id="communityActiveLanguageFilters" {% if not lang_filters %}hidden{% endif %}>
+    {% for code, name in community_language_choices %}
+      <button type="button" class="community-active-filter-pill" data-remove-lang="{{ code }}" {% if code not in lang_filters %}hidden{% endif %}>
+        <span>{{ name }}</span>
+        <span class="community-active-filter-x" aria-hidden="true">×</span>
+      </button>
+    {% endfor %}
+  </div>
+</form>
+
+<div class="community-compose-modal" id="communityCreatePostModal" hidden>
+  <button type="button" class="community-compose-backdrop" data-close-create-post aria-label="Close create post dialog"></button>
+  <div class="community-compose-dialog" role="dialog" aria-modal="true" aria-labelledby="communityCreatePostTitle">
+    <div class="community-compose-header">
+      <h3 id="communityCreatePostTitle">Create post</h3>
+      <button type="button" class="community-compose-close" data-close-create-post aria-label="Close">×</button>
+    </div>
+
+    <form method="post" action="{% url 'create_post' %}" class="community-compose-form" enctype="multipart/form-data">
+      {% csrf_token %}
+      <textarea name="content" rows="4" placeholder="What's on your mind?" style="margin-bottom: 10px;"></textarea>
+
+      <div class="community-filter-row" style="margin: 10px 0 12px;">
+        <span class="community-filter-label">Post languages</span>
+        {% for code, name in community_language_choices %}
+          <label class="community-filter-chip">
+            <input type="checkbox" name="languages" value="{{ code }}" {% if code == 'en' %}checked{% endif %}>
+            <span>{{ name }}</span>
+          </label>
+        {% endfor %}
+      </div>
+
+      <div style="margin-bottom: 8px;">
+        <input type="file" id="mediaFiles" name="media_files" multiple accept=".jpg,.jpeg,.png,.gif,.mp4,.mp3,.wav,image/*,video/mp4,audio/mpeg,audio/wav" style="padding: 8px;">
+        <small style="color: var(--text-muted); display: block; margin-top: 4px;">Optional media (up to 3 files): jpg, png, gif, mp4, mp3, wav</small>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" class="btn btn-ghost btn-sm" data-close-create-post>Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Post</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="post-list">
+  {% for post in posts %}
+    <div class="card post-card">
+      <div class="post-header" style="justify-content: space-between; align-items: flex-start; gap: 10px;">
+        <div class="community-post-author-wrap">
+          <a href="{% url 'user_profile' post.author.id %}" class="community-post-avatar" aria-label="{{ post.author.profile.display_name|default:post.author.username }}">
+            {% if post.author.profile.avatar_url %}
+              <img src="{{ post.author.profile.avatar_url }}" alt="{{ post.author.profile.display_name|default:post.author.username }}">
+            {% else %}
+              <span>{{ post.author.profile.display_name|default:post.author.username|slice:":1"|upper }}</span>
+            {% endif %}
+          </a>
+          <div>
+            <a href="{% url 'user_profile' post.author.id %}">{{ post.author.profile.display_name|default:post.author.username }}</a>
+            <div class="community-lang-badges">
+              {% for lang_name in post.language_names %}
+                <span class="community-lang-badge">{{ lang_name }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        {% if post.author == user %}
+          <form method="post" action="{% url 'delete_post' post.id %}" onsubmit="return confirm('Delete this post?');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm">Delete</button>
+          </form>
+        {% endif %}
+      </div>
+
+      <div class="post-content" style="margin-bottom: 12px;">{{ post.content }}</div>
+
+      {% with image_list=post.image_attachments.all media_list=post.media_attachments.all %}
+      {% if image_list or media_list %}
+        <div class="post-media-list" style="display: grid; gap: 8px; margin-bottom: 12px;">
+          {% for media in image_list %}
+            {% if media.file %}
+              <img src="{{ media.file.url }}" alt="Post image" style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+            {% endif %}
+          {% endfor %}
+          {% for media in media_list %}
+            {% if media.file %}
+              {% if media.media_type == 'video' %}
+                <video controls style="max-width: 100%; border-radius: 8px; border: 1px solid var(--border);">
+                  <source src="{{ media.file.url }}">
+                </video>
+              {% elif media.media_type == 'audio' %}
+                <audio controls style="width: 100%;">
+                  <source src="{{ media.file.url }}">
+                </audio>
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% endwith %}
+
+      <div class="post-actions-row">
+        <a href="{% url 'post_detail' post.id %}" class="btn btn-ghost btn-sm">View post</a>
+        <button type="button" class="btn btn-ghost btn-sm js-comments-toggle" data-target="post-comments-{{ post.id }}">
+          Comments {{ post.comment_count }}
+        </button>
+        <form method="post" action="{% url 'toggle_like' post.id %}?next={{ request.get_full_path }}" style="display: inline;" class="js-like-form">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost btn-sm js-like-button" aria-pressed="{% if post.id in liked_ids %}true{% else %}false{% endif %}">{% if post.id in liked_ids %}❤️{% else %}🤍{% endif %} {{ post.likes.count }}</button>
+        </form>
+        <span class="community-translate-wrap community-post-translate-wrap">
+          <button type="button" class="btn btn-ghost btn-sm community-post-translate-btn community-msg-translate" data-text="{{ post.content|escape }}" data-target="post-trans-{{ post.id }}" title="Choose language and translate" aria-label="Choose translation language" aria-haspopup="listbox" aria-expanded="false" aria-controls="community-trans-menu-post-{{ post.id }}">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M17 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M3 11V9a4 4 0 0 1 4-4h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M7 23l-4-4 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Translate</span>
+          </button>
+          <div class="chat-translate-menu community-translate-menu" id="community-trans-menu-post-{{ post.id }}" aria-label="Translation language options">
+            <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ user_learning_lang|escape }}">Learning ({{ user_learning_lang }})</button>
+            <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ user_native_lang|escape }}">Native ({{ user_native_lang }})</button>
+            <div class="chat-translate-divider"></div>
+            {% for lang in supported_translate_langs %}
+              <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ lang|escape }}">{{ lang }}</button>
+            {% endfor %}
+          </div>
+        </span>
+        <span class="post-date">{{ post.created_at|date:"M j, Y H:i" }}</span>
+      </div>
+
+      <div class="post-translation" id="post-trans-{{ post.id }}" style="display: none; margin-top: 8px; padding: 8px; background: var(--bg-tertiary); border-radius: 4px; font-size: 14px; color: var(--text-muted);"></div>
+
+      <div id="post-comments-{{ post.id }}" class="community-comments-panel" hidden>
+        {% if post.comment_count > 0 %}
+          <div class="community-comment-list">
+            {% for c in post.preview_comments %}
+              <div class="community-comment-item">
+                <a href="{% url 'user_profile' c.author.id %}" class="community-comment-avatar" aria-label="{{ c.author.profile.display_name|default:c.author.username }}">
+                  {% if c.author.profile.avatar_url %}
+                    <img src="{{ c.author.profile.avatar_url }}" alt="{{ c.author.profile.display_name|default:c.author.username }}">
+                  {% else %}
+                    <span>{{ c.author.profile.display_name|default:c.author.username|slice:":1"|upper }}</span>
+                  {% endif %}
+                </a>
+                <div class="community-comment-main">
+                  <a href="{% url 'user_profile' c.author.id %}" class="community-comment-author">{{ c.author.profile.display_name|default:c.author.username }}</a>
+                  <span class="community-comment-text">{{ c.content }}</span>
+                </div>
+                <div class="community-translate-wrap" style="margin-left: auto;">
+                  <button type="button" class="translate-icon-btn community-icon-translate-btn community-msg-translate" data-text="{{ c.content|escape }}" data-target="comment-trans-{{ c.id }}" title="Choose language and translate" aria-label="Choose translation language" aria-haspopup="listbox" aria-expanded="false" aria-controls="community-trans-menu-comment-{{ c.id }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M17 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M3 11V9a4 4 0 0 1 4-4h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M7 23l-4-4 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <div class="chat-translate-menu community-translate-menu" id="community-trans-menu-comment-{{ c.id }}" aria-label="Translation language options">
+                    <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ user_learning_lang|escape }}">Learning ({{ user_learning_lang }})</button>
+                    <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ user_native_lang|escape }}">Native ({{ user_native_lang }})</button>
+                    <div class="chat-translate-divider"></div>
+                    {% for lang in supported_translate_langs %}
+                      <button type="button" class="chat-translate-option community-translate-option" data-lang="{{ lang|escape }}">{{ lang }}</button>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+              <div class="comment-translation" id="comment-trans-{{ c.id }}" style="display: none;"></div>
+            {% endfor %}
+          </div>
+
+          {% if post.comment_count > post.preview_comments|length %}
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm js-more-comments"
+              data-target="post-comments-more-{{ post.id }}"
+              data-comments-url="{% url 'post_comments' post.id %}"
+              data-offset="{{ post.preview_comments|length }}"
+              data-loaded="false"
+            >
+              More comments
+            </button>
+            <div id="post-comments-more-{{ post.id }}" class="community-comment-list" hidden></div>
+          {% endif %}
+        {% else %}
+          <p class="community-empty-comments">No comments yet.</p>
+        {% endif %}
+
+        <form method="post" action="{% url 'add_comment' post.id %}" class="community-comment-form">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <input type="text" name="comment" placeholder="Write a comment…" maxlength="500" required>
+          <button type="submit" class="btn btn-primary btn-sm">Comment</button>
+        </form>
+      </div>
+    </div>
+  {% empty %}
+    <div class="empty-state">
+      <p>{% if section == 'following' %}No posts from people you follow yet.{% else %}No posts in this section yet.{% endif %}</p>
+    </div>
+  {% endfor %}
+</div>
+
+<script>
+(function() {
+  // Open and close create-post modal from the header button.
+  var openBtn = document.getElementById('openCreatePostModal');
+  var modal = document.getElementById('communityCreatePostModal');
+  if (!openBtn || !modal) return;
+
+  var closeTriggers = modal.querySelectorAll('[data-close-create-post]');
+  var firstField = modal.querySelector('textarea[name="content"]');
+  var lastFocused = null;
+
+  function openModal() {
+    lastFocused = document.activeElement;
+    modal.hidden = false;
+    document.body.classList.add('community-modal-open');
+    if (firstField) firstField.focus();
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    document.body.classList.remove('community-modal-open');
+    if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
+  }
+
+  openBtn.addEventListener('click', openModal);
+  closeTriggers.forEach(function(trigger) {
+    trigger.addEventListener('click', closeModal);
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+})();
+
+(function() {
+  // Typeahead user suggestions for the feed search input.
+  var input = document.getElementById('communitySearch');
+  var list = document.getElementById('communitySuggestions');
+  var timeout;
+  if (!input || !list) return;
+  function showSuggestions(results) {
+    list.innerHTML = '';
+    if (results.length === 0) { list.style.display = 'none'; return; }
+    results.forEach(function(r) {
+      var a = document.createElement('a');
+      a.href = '/user/' + r.id + '/';
+      a.textContent = r.display_name;
+      var li = document.createElement('li');
+      var span = document.createElement('span');
+      span.className = 'suggest-username';
+      span.textContent = ' @' + r.username;
+      a.appendChild(span);
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+    list.style.display = 'block';
+  }
+  function fetchSuggestions() {
+    var q = input.value.trim();
+    if (q.length < 1) { list.style.display = 'none'; return; }
+    fetch('/community/suggest/?q=' + encodeURIComponent(q))
+      .then(function(res) { return res.json(); })
+      .then(function(data) { showSuggestions(data.results || []); })
+      .catch(function() { list.style.display = 'none'; });
+  }
+  input.addEventListener('input', function() {
+    clearTimeout(timeout);
+    timeout = setTimeout(fetchSuggestions, 200);
+  });
+  input.addEventListener('focus', function() { if (list.children.length) list.style.display = 'block'; });
+  document.addEventListener('click', function(e) {
+    if (!input.contains(e.target) && !list.contains(e.target)) list.style.display = 'none';
+  });
+})();
+
+(function() {
+  // Client-side pre-checks for upload count, extensions, and size limits.
+  var mediaInput = document.getElementById('mediaFiles');
+  if (!mediaInput) return;
+
+  var maxFiles = 3;
+  var maxBytes = {
+    image: 10 * 1024 * 1024,
+    video: 50 * 1024 * 1024,
+    audio: 20 * 1024 * 1024
+  };
+
+  function getTypeByExt(name) {
+    var ext = (name.split('.').pop() || '').toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif'].indexOf(ext) !== -1) return 'image';
+    if (['mp4'].indexOf(ext) !== -1) return 'video';
+    if (['mp3', 'wav'].indexOf(ext) !== -1) return 'audio';
+    return null;
+  }
+
+  mediaInput.addEventListener('change', function() {
+    var files = Array.prototype.slice.call(mediaInput.files || []);
+    if (files.length > maxFiles) {
+      alert('You can upload up to ' + maxFiles + ' files.');
+      mediaInput.value = '';
+      return;
+    }
+
+    for (var i = 0; i < files.length; i++) {
+      var file = files[i];
+      var type = getTypeByExt(file.name || '');
+      if (!type) {
+        alert('Unsupported file format: ' + (file.name || 'unknown'));
+        mediaInput.value = '';
+        return;
+      }
+      if (file.size > maxBytes[type]) {
+        alert((file.name || 'File') + ' exceeds size limit for ' + type + '.');
+        mediaInput.value = '';
+        return;
+      }
+    }
+  });
+})();
+
+function getCookie(n){var c=document.cookie.match('(^| )'+n+'=([^;]+)');return c?decodeURIComponent(c[2]):null;}
+function closeCommunityTranslateMenus() {
+  // Only one translate menu should stay open at a time.
+  document.querySelectorAll('.community-translate-wrap.open').forEach(function(wrap) {
+    wrap.classList.remove('open');
+    var btn = wrap.querySelector('.community-msg-translate');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function positionCommunityTranslateMenu(wrap, menu) {
+  if (!wrap || !menu) return;
+  var viewportPadding = 8;
+  var offset = 'calc(100% + 6px)';
+
+  // Reset to default (below + right-aligned) before measuring overflow.
+  menu.style.left = 'auto';
+  menu.style.right = '0';
+  menu.style.top = offset;
+  menu.style.bottom = 'auto';
+  menu.style.maxHeight = '';
+
+  var rect = menu.getBoundingClientRect();
+  var wrapRect = wrap.getBoundingClientRect();
+
+  if (rect.right > window.innerWidth - viewportPadding) {
+    menu.style.right = 'auto';
+    menu.style.left = '0';
+    rect = menu.getBoundingClientRect();
+  }
+  if (rect.left < viewportPadding) {
+    menu.style.left = 'auto';
+    menu.style.right = '0';
+    rect = menu.getBoundingClientRect();
+  }
+
+  var spaceBelow = window.innerHeight - wrapRect.bottom - viewportPadding;
+  var spaceAbove = wrapRect.top - viewportPadding;
+  if (rect.bottom > window.innerHeight - viewportPadding && spaceAbove > spaceBelow) {
+    menu.style.top = 'auto';
+    menu.style.bottom = offset;
+    menu.style.maxHeight = Math.max(0, Math.floor(spaceAbove - 14)) + 'px';
+  } else {
+    menu.style.top = offset;
+    menu.style.bottom = 'auto';
+    menu.style.maxHeight = Math.max(0, Math.floor(spaceBelow - 14)) + 'px';
+  }
+}
+
+function repositionOpenCommunityTranslateMenus() {
+  document.querySelectorAll('.community-translate-wrap.open').forEach(function(wrap) {
+    var menu = wrap.querySelector('.community-translate-menu');
+    positionCommunityTranslateMenu(wrap, menu);
+  });
+}
+
+function translateCommunityText(btn, targetLang) {
+  // Reuse a single translate endpoint and inject response into the target panel.
+  var text = btn.getAttribute('data-text');
+  var target = document.getElementById(btn.getAttribute('data-target'));
+  if (!text || !target || !targetLang) return;
+  target.style.display = 'block';
+  target.textContent = 'Translating to ' + targetLang + '...';
+  fetch('/community/translate/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': getCookie('csrftoken'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text, target_lang: targetLang })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    target.textContent = (d.translated ? ('Translated to ' + targetLang + ': ' + d.translated) : (d.error || 'Translation failed.'));
+  }).catch(function(){ target.textContent = 'Request failed.'; });
+}
+
+document.querySelectorAll('.community-translate-wrap').forEach(function(wrap){
+  var btn = wrap.querySelector('.community-msg-translate');
+  var menu = wrap.querySelector('.community-translate-menu');
+  if (!btn || !menu) return;
+
+  btn.addEventListener('click', function(e){
+    e.preventDefault();
+    var isOpen = wrap.classList.contains('open');
+    closeCommunityTranslateMenus();
+    if (!isOpen) {
+      wrap.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+      positionCommunityTranslateMenu(wrap, menu);
+    }
+  });
+
+  menu.querySelectorAll('.community-translate-option').forEach(function(option){
+    option.addEventListener('click', function(e){
+      e.preventDefault();
+      var lang = option.getAttribute('data-lang');
+      closeCommunityTranslateMenus();
+      translateCommunityText(btn, lang);
+    });
+  });
+});
+
+document.addEventListener('click', function(e){
+  if (!e.target.closest('.community-translate-wrap')) closeCommunityTranslateMenus();
+});
+
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') closeCommunityTranslateMenus();
+});
+
+window.addEventListener('resize', repositionOpenCommunityTranslateMenus);
+window.addEventListener('scroll', repositionOpenCommunityTranslateMenus, true);
+
+document.querySelectorAll('.js-comments-toggle').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    // Expand/collapse the inline comments panel inside each post card.
+    var target = document.getElementById(btn.getAttribute('data-target'));
+    if (!target) return;
+    var isHidden = target.hasAttribute('hidden');
+    if (isHidden) {
+      target.removeAttribute('hidden');
+      btn.classList.add('active');
+    } else {
+      target.setAttribute('hidden', 'hidden');
+      btn.classList.remove('active');
+    }
+  });
+});
+
+document.querySelectorAll('.js-more-comments').forEach(function(btn){
+  function buildCommentItem(comment) {
+    var item = document.createElement('div');
+    item.className = 'community-comment-item';
+
+    var avatarLink = document.createElement('a');
+    avatarLink.className = 'community-comment-avatar';
+    avatarLink.href = comment.profile_url;
+    avatarLink.setAttribute('aria-label', comment.author_name || '');
+
+    if (comment.author_avatar_url) {
+      var img = document.createElement('img');
+      img.src = comment.author_avatar_url;
+      img.alt = comment.author_name || '';
+      avatarLink.appendChild(img);
+    } else {
+      var fallback = document.createElement('span');
+      var initial = (comment.author_name || '?').trim().slice(0, 1).toUpperCase();
+      fallback.textContent = initial || '?';
+      avatarLink.appendChild(fallback);
+    }
+
+    var contentWrap = document.createElement('div');
+    contentWrap.className = 'community-comment-main';
+
+    var authorLink = document.createElement('a');
+    authorLink.className = 'community-comment-author';
+    authorLink.href = comment.profile_url;
+    authorLink.textContent = comment.author_name || 'Unknown';
+
+    var text = document.createElement('span');
+    text.className = 'community-comment-text';
+    text.textContent = comment.content || '';
+
+    contentWrap.appendChild(authorLink);
+    contentWrap.appendChild(text);
+    item.appendChild(avatarLink);
+    item.appendChild(contentWrap);
+    return item;
+  }
+
+  btn.addEventListener('click', function(){
+    // Load additional comments on demand to keep initial feed queries light.
+    var target = document.getElementById(btn.getAttribute('data-target'));
+    if (!target) return;
+    var loaded = btn.getAttribute('data-loaded') === 'true';
+    if (loaded) {
+      var isHidden = target.hasAttribute('hidden');
+      if (isHidden) {
+        target.removeAttribute('hidden');
+        btn.textContent = 'Hide extra comments';
+      } else {
+        target.setAttribute('hidden', 'hidden');
+        btn.textContent = 'More comments';
+      }
+      return;
+    }
+
+    var commentsUrl = btn.getAttribute('data-comments-url');
+    if (!commentsUrl) return;
+    var offset = Number(btn.getAttribute('data-offset') || 0);
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = 'Loading...';
+
+    fetch(commentsUrl + '?offset=' + encodeURIComponent(offset), {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    }).then(function(r){
+      if (!r.ok) throw new Error('Failed to load comments');
+      return r.json();
+    }).then(function(data){
+      var results = (data && data.results) ? data.results : [];
+      target.innerHTML = '';
+      results.forEach(function(comment) {
+        target.appendChild(buildCommentItem(comment));
+      });
+      target.removeAttribute('hidden');
+      btn.setAttribute('data-loaded', 'true');
+      btn.textContent = 'Hide extra comments';
+      if (!results.length) {
+        btn.textContent = 'No more comments';
+        btn.disabled = true;
+      }
+    }).catch(function() {
+      btn.textContent = 'Retry loading comments';
+      btn.disabled = false;
+    }).finally(function() {
+      if (btn.getAttribute('data-loaded') === 'true' && btn.textContent !== 'No more comments') {
+        btn.disabled = false;
+      }
+    });
+  });
+});
+
+document.querySelectorAll('.js-like-form').forEach(function(form){
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var button = form.querySelector('.js-like-button');
+    if (!button) return;
+    if (button.disabled) return;
+    button.disabled = true;
+
+    fetch(form.action, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': getCookie('csrftoken'),
+        'X-Requested-With': 'XMLHttpRequest'
+      }
+    }).then(function(r){ return r.json(); }).then(function(data){
+      if (!data || !data.ok) return;
+      var liked = !!data.liked;
+      var count = Number(data.like_count || 0);
+      button.textContent = (liked ? '❤️' : '🤍') + ' ' + count;
+      button.setAttribute('aria-pressed', liked ? 'true' : 'false');
+    }).catch(function(){
+      // Fallback to full submit on request failure.
+      form.submit();
+    }).finally(function(){
+      button.disabled = false;
+    });
+  });
+});
+
+document.querySelectorAll('.community-active-filter-pill').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var code = btn.getAttribute('data-remove-lang');
+    if (!code) return;
+    var form = document.getElementById('communityFilterForm');
+    if (!form) return;
+    var checkbox = form.querySelector('input[name="langs"][value="' + code + '"]');
+    if (!checkbox) return;
+    checkbox.checked = false;
+    checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+});
+
+(function() {
+  // Keep filter dropdown behavior and summary labels in sync.
+  var dropdowns = Array.prototype.slice.call(document.querySelectorAll('.community-filter-dropdown'));
+  if (!dropdowns.length) return;
+
+  function closeFilterDropdowns(except) {
+    dropdowns.forEach(function(dropdown) {
+      if (dropdown !== except) dropdown.removeAttribute('open');
+    });
+  }
+
+  dropdowns.forEach(function(dropdown) {
+    dropdown.addEventListener('toggle', function() {
+      if (dropdown.open) closeFilterDropdowns(dropdown);
+    });
+  });
+
+  document.addEventListener('click', function(e) {
+    dropdowns.forEach(function(dropdown) {
+      if (dropdown.open && !dropdown.contains(e.target)) dropdown.removeAttribute('open');
+    });
+  });
+
+  var sectionDropdown = document.getElementById('communitySectionDropdown');
+  var sectionInput = document.getElementById('communitySectionInput');
+  var sectionSummary = document.getElementById('communitySectionSummary');
+  if (sectionDropdown && sectionInput && sectionSummary) {
+    sectionDropdown.querySelectorAll('[data-section-option]').forEach(function(optionButton) {
+      optionButton.addEventListener('click', function() {
+        var value = optionButton.getAttribute('data-section-option');
+        if (!value) return;
+        sectionInput.value = value;
+        sectionSummary.textContent = optionButton.textContent.trim();
+        sectionDropdown.querySelectorAll('[data-section-option]').forEach(function(btn) {
+          btn.classList.toggle('is-selected', btn === optionButton);
+        });
+        sectionDropdown.removeAttribute('open');
+      });
+    });
+  }
+
+  var languageCountBadge = document.getElementById('communityLanguageCountBadge');
+  var activeLanguageFilters = document.getElementById('communityActiveLanguageFilters');
+  var languageCheckboxes = Array.prototype.slice.call(document.querySelectorAll('.js-language-filter-checkbox'));
+
+  function updateLanguageSelectionUI() {
+    var selectedCount = 0;
+    languageCheckboxes.forEach(function(checkbox) {
+      var code = checkbox.value;
+      var pill = activeLanguageFilters ? activeLanguageFilters.querySelector('[data-remove-lang="' + code + '"]') : null;
+      if (checkbox.checked) {
+        selectedCount += 1;
+        if (pill) pill.hidden = false;
+      } else if (pill) {
+        pill.hidden = true;
+      }
+    });
+
+    if (languageCountBadge) {
+      languageCountBadge.textContent = selectedCount > 0 ? String(selectedCount) : '';
+    }
+    if (activeLanguageFilters) {
+      activeLanguageFilters.hidden = selectedCount === 0;
+    }
+  }
+
+  languageCheckboxes.forEach(function(checkbox) {
+    checkbox.addEventListener('change', updateLanguageSelectionUI);
+  });
+  updateLanguageSelectionUI();
+})();
+</script>
+{% endblock %}

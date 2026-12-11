@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}Search users — W2W{% endblock %}
+{% block content %}
+<h2 style="margin: 0 0 20px;">Search users</h2>
+<form method="get" style="margin-bottom: 20px;">
+  <input type="search" name="q" value="{{ query }}" placeholder="Search by username..." style="max-width: 320px;">
+  <button type="submit" class="btn btn-primary" style="margin-left: 8px;">Search</button>
+</form>
+<div class="card">
+  <ul style="list-style: none; padding: 0; margin: 0;">
+    {% for u in users %}
+      <li style="padding: 12px 0; border-bottom: 1px solid var(--border);"><a href="{% url 'user_profile' u.id %}">{{ u.username }}</a></li>
+    {% empty %}
+      <li style="color: var(--text-muted);">No users found.</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

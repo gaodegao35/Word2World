@@ -1,0 +1,75 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log in — W2W</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+  <div class="landing-page">
+    <div class="card" style="max-width: 360px; width: 100%;">
+      <h2 style="margin: 0 0 20px;">Log in</h2>
+      <form id="login-form" method="post" action="{% url 'login' %}">
+        {% csrf_token %}
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        {% for field in form %}
+          <div class="form-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            <ul class="errorlist" data-field="{{ field.name }}" style="display: none;"></ul>
+          </div>
+        {% endfor %}
+        <ul class="errorlist" id="form-errors" style="display: none;"></ul>
+        <button type="submit" class="btn btn-primary" id="login-btn">Log in</button>
+      </form>
+      <p style="margin-top: 16px; color: var(--text-muted);"><a href="{% url 'register' %}">Create an account</a></p>
+    </div>
+  </div>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+  <script>
+    (function() {
+      var $form = $('#login-form');
+      $form.on('submit', function(e) {
+        e.preventDefault();
+        var $btn = $('#login-btn');
+        var $formErrors = $('#form-errors');
+        $('.errorlist').hide().empty();
+        $formErrors.hide().empty();
+        $btn.prop('disabled', true).text('Logging in…');
+        $.ajax({
+          url: $form.attr('action'),
+          type: 'POST',
+          data: $form.serialize(),
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          dataType: 'json'
+        }).done(function(data) {
+          if (data.success && data.redirect) {
+            window.location.href = data.redirect;
+            return;
+          }
+          $btn.prop('disabled', false).text('Log in');
+        }).fail(function(xhr) {
+          $btn.prop('disabled', false).text('Log in');
+          if (xhr.status === 400 && xhr.responseJSON) {
+            var d = xhr.responseJSON;
+            if (d.field_errors) {
+              $.each(d.field_errors, function(field, errs) {
+                var $ul = $form.find('.errorlist[data-field="' + field + '"]');
+                if ($ul.length) $.each(errs, function(_, msg) { $ul.append('<li>' + msg + '</li>'); });
+                else $.each(errs, function(_, msg) { $formErrors.append('<li>' + msg + '</li>'); });
+                $ul.show();
+              });
+            }
+            if (d.errors && d.errors.length) $.each(d.errors, function(_, msg) { $formErrors.append('<li>' + msg + '</li>'); });
+            if ($formErrors.children().length) $formErrors.show();
+          } else {
+            $formErrors.append('<li>Invalid username or password.</li>').show();
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

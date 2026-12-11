@@ -1,0 +1,75 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register — W2W</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="auth-standalone-body">
+  <div class="landing-page">
+    <div class="card auth-standalone-card">
+      <p class="auth-back-row"><a href="{% url 'landing' %}" class="auth-back-link">← Back to home</a></p>
+      <h2 class="auth-standalone-title">Create account</h2>
+      <form id="register-form" method="post" action="{% url 'register' %}">
+        {% csrf_token %}
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        {% for field in form %}
+          <div class="form-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<p style="font-size: 12px; color: var(--text-muted); margin: 4px 0 0;">{{ field.help_text }}</p>{% endif %}
+            <ul class="errorlist" data-field="{{ field.name }}" style="display: none;"></ul>
+          </div>
+        {% endfor %}
+        <ul class="errorlist" id="form-errors" style="display: none;"></ul>
+        <button type="submit" class="btn btn-primary" id="register-btn">Register</button>
+      </form>
+      <p class="auth-footer-link"><a href="{% url 'landing' %}">Already have an account? Log in</a></p>
+    </div>
+  </div>
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+  <script>
+    (function() {
+      var $form = $('#register-form');
+      $form.on('submit', function(e) {
+        e.preventDefault();
+        var $btn = $('#register-btn');
+        var $formErrors = $('#form-errors');
+        $('.errorlist').hide().empty();
+        $formErrors.hide().empty();
+        $btn.prop('disabled', true).text('Registering…');
+        $.ajax({
+          url: $form.attr('action'),
+          type: 'POST',
+          data: $form.serialize(),
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+          dataType: 'json'
+        }).done(function(data) {
+          if (data.success && data.redirect) {
+            window.location.href = data.redirect;
+            return;
+          }
+          $btn.prop('disabled', false).text('Register');
+        }).fail(function(xhr) {
+          $btn.prop('disabled', false).text('Register');
+          if (xhr.status === 400 && xhr.responseJSON) {
+            var d = xhr.responseJSON;
+            if (d.field_errors) {
+              $.each(d.field_errors, function(field, errs) {
+                var $ul = $form.find('.errorlist[data-field="' + field + '"]');
+                if ($ul.length) $.each(errs, function(_, msg) { $ul.append('<li>' + msg + '</li>'); });
+                else $.each(errs, function(_, msg) { $formErrors.append('<li>' + msg + '</li>'); });
+                $ul.show();
+              });
+            }
+            if (d.errors && d.errors.length) $.each(d.errors, function(_, msg) { $formErrors.append('<li>' + msg + '</li>'); });
+            if ($formErrors.children().length) $formErrors.show();
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

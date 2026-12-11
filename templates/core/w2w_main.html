@@ -1,0 +1,962 @@
+{% extends 'base.html' %}
+{% block title %}W2W — Random Match{% endblock %}
+{% block content %}
+{% if daily_enabled %}
+<script crossorigin src="https://unpkg.com/@daily-co/daily-js"></script>
+<script>window.W2W_PAGE_URL = "{% url 'w2w_main' %}";</script>
+{% endif %}
+<div class="w2w-container" style="max-width: 1560px; margin: 0 auto;">
+  <!-- State 1: Home — profile photo + W2W, Start matching -->
+  <div id="w2wHome" class="w2w-state" style="min-height: 40vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+    <div style="display: flex; align-items: center; justify-content: center; gap: 24px; margin-bottom: 24px; flex-wrap: wrap;">
+      <div class="w2w-avatar-wrap" style="width: 80px; height: 80px; border-radius: 50%; overflow: hidden; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center;">
+        {% if user_profile.avatar_url %}
+          <img src="{{ user_profile.avatar_url }}" alt="You" style="width: 100%; height: 100%; object-fit: cover;">
+        {% elif user_profile.profile_photo %}
+          <img src="{{ user_profile.profile_photo }}" alt="You" style="width: 100%; height: 100%; object-fit: cover;">
+        {% else %}
+          <span style="font-size: 2rem; color: var(--text-muted);">{{ user_profile.display_name|default:user.username|slice:":1"|upper }}</span>
+        {% endif %}
+      </div>
+      <span style="font-size: 1.5rem; color: var(--text-muted);">+</span>
+      <div class="w2w-logo-wrap" style="width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); display: flex; align-items: center; justify-content: center;">
+        <span style="font-size: 1.5rem; font-weight: 700; color: #fff; letter-spacing: 0.05em;">W2W</span>
+      </div>
+    </div>
+    <h1 style="font-size: 2rem; margin: 0 0 8px; letter-spacing: 0.1em;">W2W</h1>
+    {% if daily_enabled %}
+    <p style="color: var(--text-muted); margin-bottom: 12px;">Start matching opens a <strong>Daily</strong> room (video/voice). Share the partner link so someone else can join the same room. Live captions show in the transcript when Daily transcription is available on your plan.</p>
+    {% if daily_join_room %}
+    <p style="color: var(--primary); margin-bottom: 24px;">You opened an invite link — join the room below.</p>
+    {% if daily_join_topic_prompt %}
+    <p style="color: var(--text-muted); margin: -14px 0 16px;">Topic for this call: <strong>{{ daily_join_topic_prompt }}</strong></p>
+    {% endif %}
+    <button type="button" id="joinRoomBtn" class="btn btn-primary" style="font-size: 1.1rem; padding: 14px 28px;">Join this room</button>
+    {% else %}
+    <div id="w2wModeToggle" style="display: inline-flex; margin: 4px 0 12px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 999px; padding: 4px;">
+      <button type="button" class="w2w-mode-btn is-active" data-mode="random" style="border: 0; background: var(--primary); color: #fff; border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer;">Random matching</button>
+      <button type="button" class="w2w-mode-btn" data-mode="friend" style="border: 0; background: transparent; color: var(--text-muted); border-radius: 999px; padding: 8px 14px; font-size: 13px; cursor: pointer;">Call with friend</button>
+    </div>
+    <div id="w2wPreferenceWrap" style="margin: 0 0 16px; padding: 10px 12px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 10px; width: min(520px, 100%); text-align: left;">
+      <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">Random match preference:</div>
+      <label class="w2w-pref-row"><input type="radio" name="w2w_pref" value="teach"><span>I want to teach</span></label>
+      <label class="w2w-pref-row"><input type="radio" name="w2w_pref" value="learn"><span>I want to learn</span></label>
+      <label class="w2w-pref-row"><input type="radio" name="w2w_pref" value="no_preference" checked><span>No preference</span></label>
+    </div>
+    <button type="button" id="startMatchingBtn" class="btn btn-primary" style="font-size: 1.1rem; padding: 14px 28px;">Start matching</button>
+    {% endif %}
+    {% else %}
+    <p style="color: var(--text-muted); margin-bottom: 24px;">Start a match and practice with Gemini AI (voice + transcript). Add <code>DAILY_API_KEY</code> to <code>.env</code> for real two-person calls via Daily.</p>
+    <button type="button" id="startMatchingBtn" class="btn btn-primary" style="font-size: 1.1rem; padding: 14px 28px;">Start matching</button>
+    {% endif %}
+  </div>
+
+  <!-- State 2: Matching -->
+  <div id="w2wMatching" class="w2w-state" style="display: none; min-height: 40vh; flex-direction: column; align-items: center; justify-content: center; text-align: center;">
+    <div class="w2w-spinner" style="width: 48px; height: 48px; border: 4px solid var(--bg-tertiary); border-top-color: var(--primary); border-radius: 50%; animation: w2w-spin 0.8s linear infinite; margin-bottom: 20px;"></div>
+    <p style="font-size: 1.2rem; margin: 0; color: var(--text);">You are matching...</p>
+    <p id="w2wMatchingCountdown" style="font-size: 1rem; margin: 8px 0 0; color: var(--text-muted);">Time left: 15s</p>
+    <p id="w2wMatchingTopicHint" style="font-size: 0.95rem; margin: 6px 0 0; color: var(--text-muted);"></p>
+  </div>
+
+  <!-- State 3: In call -->
+  <div id="w2wMatched" class="w2w-state" style="display: none; flex-direction: column; min-height: 70vh;">
+    <div class="w2w-call-layout">
+      <div class="w2w-call-main">
+        <div id="w2wTopicCard" style="display: none; margin-bottom: 12px; padding: 10px 12px; background: var(--bg-tertiary); border-radius: 8px; font-size: 14px;">
+          <strong>Topic:</strong> <span id="w2wTopicText"></span>
+        </div>
+        {% if daily_enabled %}
+        <div id="dailyShare" style="display: none; margin-bottom: 12px; padding: 12px; background: var(--bg-tertiary); border-radius: 8px; font-size: 13px;">
+          <strong>Partner link</strong> — send this so they join the same room:
+          <div style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="dailyShareUrl" readonly style="flex: 1; min-width: 200px; padding: 8px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12px;">
+            <button type="button" id="dailyCopyBtn" class="btn btn-secondary btn-sm">Copy</button>
+          </div>
+        </div>
+        <div id="dailyContainer" style="width: min(100%, 1240px); min-height: 600px; border-radius: 8px; overflow: hidden; background: #111; margin: 0 auto;"></div>
+        {% else %}
+        <div class="card" style="margin-bottom: 12px; color: var(--text-muted);">
+          Voice call is active. Transcript appears on the right.
+        </div>
+        {% endif %}
+        {% if not daily_enabled %}
+        <div style="display: flex; justify-content: center;">
+          <button type="button" id="endCallBtn" class="btn btn-secondary" style="font-size: 14px;">End call</button>
+        </div>
+        {% endif %}
+      </div>
+      <div class="w2w-transcript-panel">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+          <h3 style="margin: 0;">Live transcript</h3>
+          <span id="w2wModeLabel" style="font-size: 12px; color: var(--text-muted);">{% if daily_enabled %}Daily{% else %}Gemini AI{% endif %}</span>
+        </div>
+        <div id="transcriptArea" style="overflow-y: auto; padding: 16px; background: var(--bg-tertiary); border-radius: 8px; flex: 1; min-height: 0;">
+          <p id="transcriptEmpty" style="color: var(--text-muted); font-size: 14px; margin: 0;">Transcript will appear here.</p>
+          <div id="transcriptLines"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="w2wMatchingLimitModal" style="display: none; position: fixed; inset: 0; z-index: 10001; background: rgba(0,0,0,0.55); align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;" aria-modal="true" role="dialog" aria-labelledby="w2wMatchingLimitTitle">
+  <div class="card" style="max-width: 420px; width: 100%; margin: 0;">
+    <h3 id="w2wMatchingLimitTitle" style="margin: 0 0 8px;">No match in 15 seconds</h3>
+    <p style="margin: 0 0 16px; color: var(--text-muted);">Do you want to extend matching for another 15 seconds?</p>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+      <button type="button" id="w2wExtendMatchingBtn" class="btn btn-primary">Extend 15s</button>
+      <button type="button" id="w2wFinishMatchingBtn" class="btn btn-ghost">Finish matching</button>
+    </div>
+  </div>
+</div>
+
+{% if daily_enabled %}
+<div id="w2wPostCallModal" style="display: none; position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; padding: 20px; box-sizing: border-box;" aria-modal="true" role="dialog" aria-labelledby="w2wPostCallTitle">
+  <div class="card" id="w2wPostCallPanel" style="max-width: 420px; width: 100%; position: relative; margin: 0;">
+    <button type="button" id="w2wPostCallClose" class="btn btn-ghost" style="position: absolute; top: 8px; right: 8px; padding: 4px 10px; font-size: 1.25rem; line-height: 1;" aria-label="Close">×</button>
+    <h3 id="w2wPostCallTitle" style="margin: 0 32px 16px 0; font-size: 1.25rem;">Call ended</h3>
+    <div id="w2wPostCallLoading" style="color: var(--text-muted);">Loading…</div>
+    <div id="w2wPostCallBody" style="display: none;">
+      <div style="display: flex; gap: 16px; align-items: flex-start; margin-bottom: 16px;">
+        <div id="w2wPostCallAvatar" style="width: 64px; height: 64px; border-radius: 50%; overflow: hidden; background: var(--bg-tertiary); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 600;"></div>
+        <div style="flex: 1; min-width: 0;">
+          <div id="w2wPostCallName" style="font-weight: 600; font-size: 1.1rem;"></div>
+          <div id="w2wPostCallUsername" style="color: var(--text-muted); font-size: 14px;"></div>
+          <div id="w2wPostCallLevel" style="color: var(--text-muted); font-size: 13px; margin-top: 2px;"></div>
+          <p id="w2wPostCallBio" style="margin: 8px 0 0; font-size: 14px; color: var(--text-muted); max-height: 72px; overflow: auto;"></p>
+        </div>
+      </div>
+      <p style="margin: 0 0 16px; font-size: 14px;">Follow this person to see their posts in your Following feed?</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+        <button type="button" id="w2wPostCallFollow" class="btn btn-primary" style="display: none;">Follow</button>
+        <span id="w2wPostCallFollowing" style="display: none; align-self: center; color: var(--text-muted); font-size: 14px;">You’re following this user.</span>
+        <a id="w2wPostCallProfile" href="#" class="btn btn-secondary">View full profile</a>
+        <button type="button" id="w2wPostCallDismiss" class="btn btn-ghost">Not now</button>
+      </div>
+    </div>
+    <div id="w2wPostCallError" style="display: none; color: var(--text-muted);"></div>
+  </div>
+</div>
+{% endif %}
+
+<style>
+  .w2w-state { display: flex !important; }
+  .w2w-state[style*="display: none"] { display: none !important; }
+  .w2w-call-layout { display: flex; gap: 12px; width: 100%; min-height: calc(100vh - 120px); }
+  .w2w-call-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+  .w2w-call-main > * { width: min(100%, 1240px); }
+  .w2w-transcript-panel {
+    width: min(320px, 100%);
+    min-width: 300px;
+    flex: 0 0 320px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    height: calc(100vh - 120px);
+    max-height: none;
+  }
+  @keyframes w2w-spin { to { transform: rotate(360deg); } }
+  .transcript-line { margin-bottom: 12px; font-size: 14px; }
+  .transcript-line .who { font-weight: 600; margin-bottom: 2px; color: var(--primary); }
+  .transcript-line.w2w-ai .who { color: var(--text-muted); }
+  .transcript-line .text { color: var(--text); white-space: pre-wrap; word-break: break-word; }
+  .transcript-line .paragraph { margin: 0 0 6px; }
+  .transcript-line .paragraph:last-child { margin-bottom: 0; }
+  #w2wPostCallModal.w2w-postcall-visible { display: flex !important; }
+  #w2wPreferenceWrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .w2w-pref-row {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    margin: 0 0 8px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    color: var(--text) !important;
+    cursor: pointer;
+  }
+  .w2w-pref-row:last-child { margin-bottom: 0 !important; }
+  .w2w-pref-row input[type="radio"] {
+    width: 16px !important;
+    min-width: 16px !important;
+    max-width: 16px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex: none;
+    accent-color: var(--blurple);
+  }
+  .w2w-pref-row span { line-height: 1.2; }
+  @media (max-width: 980px) {
+    .w2w-call-layout { flex-direction: column; min-height: auto; }
+    .w2w-transcript-panel { width: 100%; min-width: 0; max-height: none; flex: none; }
+    #dailyContainer { min-height: 420px !important; }
+    #transcriptArea { min-height: 220px !important; max-height: 320px !important; }
+  }
+</style>
+
+<script>
+(function(){
+  var dailyEnabled = {{ daily_enabled|yesno:"true,false" }};
+  var dailyJoinRoom = "{{ daily_join_room|escapejs }}";
+  var dailyJoinTopic = "{{ daily_join_topic|escapejs }}";
+  var dailyJoinTopicPrompt = "{{ daily_join_topic_prompt|escapejs }}";
+  var currentUserId = {{ user.id }};
+  var currentUserName = "{{ user_profile.display_name|default:user.username|escapejs }}";
+
+  var home = document.getElementById('w2wHome');
+  var matching = document.getElementById('w2wMatching');
+  var matched = document.getElementById('w2wMatched');
+  var startBtn = document.getElementById('startMatchingBtn');
+  var joinRoomBtn = document.getElementById('joinRoomBtn');
+  var endCallBtn = document.getElementById('endCallBtn'); // only present when not using Daily
+  var transcriptLines = document.getElementById('transcriptLines');
+  var transcriptEmpty = document.getElementById('transcriptEmpty');
+  var transcriptArea = document.getElementById('transcriptArea');
+  var dailyContainer = document.getElementById('dailyContainer');
+  var dailyShare = document.getElementById('dailyShare');
+  var dailyShareUrl = document.getElementById('dailyShareUrl');
+  var dailyCopyBtn = document.getElementById('dailyCopyBtn');
+  var matchingCountdownEl = document.getElementById('w2wMatchingCountdown');
+  var matchingTopicHintEl = document.getElementById('w2wMatchingTopicHint');
+  var topicCard = document.getElementById('w2wTopicCard');
+  var topicTextEl = document.getElementById('w2wTopicText');
+  var modeButtons = document.querySelectorAll('.w2w-mode-btn');
+  var preferenceWrap = document.getElementById('w2wPreferenceWrap');
+  var preferenceInputs = document.querySelectorAll('input[name="w2w_pref"]');
+  var matchLimitModal = document.getElementById('w2wMatchingLimitModal');
+  var extendMatchingBtn = document.getElementById('w2wExtendMatchingBtn');
+  var finishMatchingBtn = document.getElementById('w2wFinishMatchingBtn');
+
+  var callStream = null;
+  var chunkTimer = null;
+  var callActive = false;
+  var dailyFrame = null;
+  var w2wPartnerUserIdsSeen = {};
+  var participantNamesById = {};
+  var participantNamesBySession = {};
+  var selectedMode = 'random';
+  var selectedTopic = '';
+  var pollTimer = null;
+  var activeMatchRequestId = null;
+  var matchingTicker = null;
+  var matchingSecondsLeft = 15;
+  var MATCH_WINDOW_SECONDS = 15;
+  var TOPIC_PROMPTS = {
+    food: "What's your favorite food, and why do you love it?",
+    sports: 'Which sport do you enjoy the most, playing or watching?',
+    music: "What's your favorite type of music, and which artist do you recommend?",
+    travelling: 'If you could travel anywhere this year, where would you go first?',
+    habits: 'What daily habit has improved your life the most recently?',
+    movies: 'What movie do you never get tired of watching, and why?'
+  };
+
+  function getCookie(n){ var c = document.cookie.match('(^| )'+n+'=([^;]+)'); return c ? decodeURIComponent(c[2]) : null; }
+
+  function extractParticipantDjangoUserId(pt) {
+    if (!pt || pt.local) return null;
+    var raw = pt.user_id != null ? pt.user_id : pt.userId;
+    if (raw == null || raw === '') {
+      var props = pt.properties || pt.userData || {};
+      raw = props.user_id != null ? props.user_id : props.userId;
+    }
+    if (raw == null || raw === '') return null;
+    var n = parseInt(String(raw), 10);
+    return isNaN(n) ? null : n;
+  }
+
+  function noteRemoteParticipantsFromFrame() {
+    if (!dailyFrame || typeof dailyFrame.participants !== 'function') return;
+    try {
+      var parts = dailyFrame.participants();
+      for (var k in parts) {
+        if (!Object.prototype.hasOwnProperty.call(parts, k)) continue;
+        var p = parts[k];
+        var id = extractParticipantDjangoUserId(p);
+        if (id != null && id !== currentUserId) w2wPartnerUserIdsSeen[id] = true;
+        if (id != null) {
+          var n = (p && (p.user_name || p.userName || p.name || p.session_id || '')) || '';
+          if (n) participantNamesById[id] = String(n);
+        }
+        if (p && p.session_id) {
+          var bySession = (p.user_name || p.userName || p.name || '') || '';
+          if (bySession) participantNamesBySession[String(p.session_id)] = String(bySession);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function findParticipantFromEvent(ev) {
+    if (!dailyFrame || typeof dailyFrame.participants !== 'function') return null;
+    try {
+      var parts = dailyFrame.participants() || {};
+      var keys = [];
+      if (ev) {
+        if (ev.participantId != null) keys.push(String(ev.participantId));
+        if (ev.participant_id != null) keys.push(String(ev.participant_id));
+        if (ev.session_id != null) keys.push(String(ev.session_id));
+        if (ev.id != null) keys.push(String(ev.id));
+      }
+      for (var i = 0; i < keys.length; i++) {
+        var direct = parts[keys[i]];
+        if (direct) return direct;
+      }
+      for (var pid in parts) {
+        if (!Object.prototype.hasOwnProperty.call(parts, pid)) continue;
+        var p = parts[pid];
+        if (!p) continue;
+        if (ev && ev.session_id != null && String(p.session_id || '') === String(ev.session_id)) return p;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function resolveSpeakerName(ev) {
+    var pt = (ev && ev.participant && typeof ev.participant === 'object') ? ev.participant : null;
+    if (!pt) pt = findParticipantFromEvent(ev);
+    var id = extractParticipantDjangoUserId(pt || ev || {});
+    if (id != null) {
+      if (id === currentUserId) return currentUserName || 'You';
+      if (participantNamesById[id]) return participantNamesById[id];
+    }
+    var sessionId = '';
+    if (pt && pt.session_id) sessionId = String(pt.session_id);
+    if (!sessionId && ev && ev.session_id != null) sessionId = String(ev.session_id);
+    if (!sessionId && ev && ev.participantId != null) sessionId = String(ev.participantId);
+    if (!sessionId && ev && ev.participant_id != null) sessionId = String(ev.participant_id);
+    if (sessionId && participantNamesBySession[sessionId]) return participantNamesBySession[sessionId];
+    if (pt) {
+      var fromPt = (pt.user_name || pt.userName || pt.name || '') || '';
+      if (fromPt) return String(fromPt);
+    }
+    var raw = (ev && (ev.user_name || ev.name || ev.participantName)) || '';
+    return String(raw || 'Speaker');
+  }
+
+  function pickPostCallPartnerId() {
+    var ids = Object.keys(w2wPartnerUserIdsSeen).map(function (x) { return parseInt(x, 10); }).filter(function (n) { return !isNaN(n) && n !== currentUserId; });
+    return ids.length ? ids[0] : null;
+  }
+
+  function hidePostCallModal() {
+    var m = document.getElementById('w2wPostCallModal');
+    if (m) { m.classList.remove('w2w-postcall-visible'); m.style.display = 'none'; }
+  }
+
+  function showPostCallModal(partnerId) {
+    if (!partnerId || partnerId === currentUserId) return;
+    var m = document.getElementById('w2wPostCallModal');
+    var loadEl = document.getElementById('w2wPostCallLoading');
+    var bodyEl = document.getElementById('w2wPostCallBody');
+    var errEl = document.getElementById('w2wPostCallError');
+    if (!m || !loadEl || !bodyEl || !errEl) return;
+    loadEl.style.display = 'block';
+    bodyEl.style.display = 'none';
+    errEl.style.display = 'none';
+    errEl.textContent = '';
+    m.style.display = 'flex';
+    m.classList.add('w2w-postcall-visible');
+    fetch('{% url "w2w_partner_summary" 123456789 %}'.replace('123456789', String(partnerId)), { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        loadEl.style.display = 'none';
+        if (!res.ok || !res.d.id) {
+          errEl.textContent = res.d && res.d.error ? String(res.d.error) : 'Could not load profile.';
+          errEl.style.display = 'block';
+          return;
+        }
+        var d = res.d;
+        var av = document.getElementById('w2wPostCallAvatar');
+        var nameEl = document.getElementById('w2wPostCallName');
+        var userEl = document.getElementById('w2wPostCallUsername');
+        var bioEl = document.getElementById('w2wPostCallBio');
+        var levelEl = document.getElementById('w2wPostCallLevel');
+        var followBtn = document.getElementById('w2wPostCallFollow');
+        var followingLbl = document.getElementById('w2wPostCallFollowing');
+        var profileA = document.getElementById('w2wPostCallProfile');
+        if (av) {
+          av.innerHTML = '';
+          if (d.avatar_url) {
+            var img = document.createElement('img');
+            img.src = d.avatar_url;
+            img.alt = '';
+            img.style.width = '100%';
+            img.style.height = '100%';
+            img.style.objectFit = 'cover';
+            av.appendChild(img);
+          } else {
+            av.textContent = (d.display_name || d.username || '?').slice(0, 1).toUpperCase();
+          }
+        }
+        if (nameEl) nameEl.textContent = d.display_name || d.username;
+        if (userEl) userEl.textContent = '@' + d.username;
+        if (levelEl) levelEl.textContent = d.language_level ? ('Level: ' + d.language_level) : '';
+        if (bioEl) bioEl.textContent = d.bio || 'No bio yet.';
+        if (profileA) profileA.href = d.profile_url || ('/user/' + d.id + '/');
+        if (followBtn && followingLbl) {
+          followBtn.style.display = d.is_following ? 'none' : 'inline-block';
+          followingLbl.style.display = d.is_following ? 'inline' : 'none';
+          followBtn.dataset.partnerId = String(d.id);
+        }
+        bodyEl.style.display = 'block';
+      })
+      .catch(function () {
+        loadEl.style.display = 'none';
+        errEl.textContent = 'Network error.';
+        errEl.style.display = 'block';
+      });
+  }
+
+  function showState(which) {
+    home.style.display = which === 'home' ? 'flex' : 'none';
+    matching.style.display = which === 'matching' ? 'flex' : 'none';
+    matched.style.display = which === 'matched' ? 'flex' : 'none';
+  }
+
+  function pickRandomTopicKey() {
+    var keys = Object.keys(TOPIC_PROMPTS);
+    return keys[Math.floor(Math.random() * keys.length)];
+  }
+
+  function getTopicPrompt(topicKey, fallbackPrompt) {
+    if (fallbackPrompt) return fallbackPrompt;
+    var key = (topicKey || '').trim().toLowerCase();
+    return TOPIC_PROMPTS[key] || '';
+  }
+
+  function displayTopic(topicKey, topicPrompt) {
+    selectedTopic = (topicKey || '').trim().toLowerCase();
+    var shown = getTopicPrompt(selectedTopic, topicPrompt);
+    if (!shown) {
+      if (topicCard) topicCard.style.display = 'none';
+      if (matchingTopicHintEl) matchingTopicHintEl.textContent = '';
+      return;
+    }
+    if (topicCard && topicTextEl) {
+      topicTextEl.textContent = shown;
+      topicCard.style.display = 'block';
+    }
+    if (matchingTopicHintEl) matchingTopicHintEl.textContent = 'Current topic: ' + shown;
+  }
+
+  function hideMatchLimitModal() {
+    if (matchLimitModal) matchLimitModal.style.display = 'none';
+  }
+
+  function clearCountdownTimer() {
+    if (matchingTicker) {
+      clearInterval(matchingTicker);
+      matchingTicker = null;
+    }
+  }
+
+  function clearMatchingTimers() {
+    clearCountdownTimer();
+    if (pollTimer) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function updateMatchingCountdownText() {
+    if (matchingCountdownEl) matchingCountdownEl.textContent = 'Time left: ' + matchingSecondsLeft + 's';
+  }
+
+  function beginMatchingCountdown(onTimeout) {
+    clearCountdownTimer();
+    hideMatchLimitModal();
+    matchingSecondsLeft = MATCH_WINDOW_SECONDS;
+    updateMatchingCountdownText();
+    matchingTicker = setInterval(function () {
+      matchingSecondsLeft -= 1;
+      updateMatchingCountdownText();
+      if (matchingSecondsLeft <= 0) {
+        clearMatchingTimers();
+        matchingTimedOut = true;
+        if (typeof onTimeout === 'function') onTimeout();
+      }
+    }, 1000);
+  }
+
+  function showMatchingLimitModal(onExtend, onFinish) {
+    if (!matchLimitModal) return;
+    matchLimitModal.style.display = 'flex';
+    if (extendMatchingBtn) {
+      extendMatchingBtn.onclick = function () {
+        hideMatchLimitModal();
+        if (typeof onExtend === 'function') onExtend();
+      };
+    }
+    if (finishMatchingBtn) {
+      finishMatchingBtn.onclick = function () {
+        hideMatchLimitModal();
+        if (typeof onFinish === 'function') onFinish();
+      };
+    }
+  }
+
+  function setMode(mode) {
+    selectedMode = mode === 'friend' ? 'friend' : 'random';
+    if (modeButtons && modeButtons.length) {
+      for (var i = 0; i < modeButtons.length; i++) {
+        var b = modeButtons[i];
+        var active = b.getAttribute('data-mode') === selectedMode;
+        b.classList.toggle('is-active', active);
+        b.style.background = active ? 'var(--primary)' : 'transparent';
+        b.style.color = active ? '#fff' : 'var(--text-muted)';
+      }
+    }
+    if (preferenceWrap) preferenceWrap.style.display = selectedMode === 'random' ? 'block' : 'none';
+    if (startBtn) startBtn.textContent = selectedMode === 'friend' ? 'Start call' : 'Start matching';
+  }
+
+  function getSelectedPreference() {
+    if (!preferenceInputs || !preferenceInputs.length) return 'no_preference';
+    for (var i = 0; i < preferenceInputs.length; i++) {
+      if (preferenceInputs[i].checked) return preferenceInputs[i].value;
+    }
+    return 'no_preference';
+  }
+
+  function clearTranscript() {
+    if (transcriptLines) transcriptLines.innerHTML = '';
+    if (transcriptEmpty) {
+      transcriptEmpty.style.display = 'block';
+      transcriptEmpty.textContent = dailyEnabled
+        ? 'Transcript for this call will appear here. It clears when you start a new call or press Leave in the video bar.'
+        : 'Transcript will appear here.';
+    }
+  }
+
+  function appendTranscript(who, text, isAi) {
+    if (!text || !text.trim()) return;
+    if (transcriptEmpty) transcriptEmpty.style.display = 'none';
+    if (!transcriptLines) return;
+    var speaker = (who || 'Speaker').trim();
+    var lastLine = transcriptLines.lastElementChild;
+    var line;
+    if (lastLine && lastLine.getAttribute('data-speaker') === speaker) {
+      line = lastLine;
+    } else {
+      line = document.createElement('div');
+      line.className = 'transcript-line' + (isAi ? ' w2w-ai' : '');
+      line.setAttribute('data-speaker', speaker);
+      line.innerHTML = '<div class="who">' + escapeHtml(speaker) + '</div><div class="text"></div>';
+      transcriptLines.appendChild(line);
+    }
+    var textWrap = line.querySelector('.text');
+    if (!textWrap) return;
+    var paragraph = document.createElement('div');
+    paragraph.className = 'paragraph';
+    paragraph.textContent = text.trim();
+    textWrap.appendChild(paragraph);
+    transcriptArea.scrollTop = transcriptArea.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    var div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  function speakText(text) {
+    if (!text || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  }
+
+  function sendToAiAndAppend(userText, speakReply) {
+    if (!userText || !userText.trim()) return Promise.resolve();
+    appendTranscript('You', userText.trim(), false);
+    var csrf = getCookie('csrftoken');
+    return fetch('{% url "w2w_chat" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'Accept': 'application/json' },
+      body: JSON.stringify({ message: userText.trim() })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      var reply = (data.response !== undefined) ? data.response : (data.error || 'Something went wrong.');
+      appendTranscript('W2W (AI)', reply, true);
+      if (speakReply !== false) speakText(reply);
+    })
+    .catch(function(){
+      appendTranscript('W2W (AI)', 'Network error.', true);
+    });
+  }
+
+  function destroyDaily(skipLeave) {
+    if (dailyFrame) {
+      if (!skipLeave) {
+        try {
+          var st = dailyFrame.meetingState && dailyFrame.meetingState();
+          if (st === 'joined-meeting' || st === 'joining-meeting') dailyFrame.leave();
+        } catch (e) {}
+      }
+      try { dailyFrame.destroy(); } catch (e) {}
+      dailyFrame = null;
+    }
+    if (dailyShare) dailyShare.style.display = 'none';
+    if (dailyShareUrl) dailyShareUrl.value = '';
+  }
+
+  function stopLocalMicCapture() {
+    callActive = false;
+    if (chunkTimer) { clearTimeout(chunkTimer); chunkTimer = null; }
+    if (callStream) {
+      callStream.getTracks().forEach(function(t){ t.stop(); });
+      callStream = null;
+    }
+  }
+
+  function broadcastTranscriptToPeers(text) {
+    if (!dailyFrame || typeof dailyFrame.sendAppMessage !== 'function') return;
+    var payload = {
+      type: 'w2w-transcript',
+      text: text,
+      speaker_name: currentUserName || 'You',
+      sender_user_id: currentUserId
+    };
+    try {
+      var parts = (typeof dailyFrame.participants === 'function') ? (dailyFrame.participants() || {}) : {};
+      for (var sid in parts) {
+        if (!Object.prototype.hasOwnProperty.call(parts, sid)) continue;
+        var p = parts[sid];
+        if (!p || p.local) continue;
+        try { dailyFrame.sendAppMessage(payload, sid); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function stopCall() {
+    stopLocalMicCapture();
+    clearMatchingTimers();
+    hideMatchLimitModal();
+    if (activeMatchRequestId) {
+      randomMatchApi('cancel', activeMatchRequestId, null);
+      activeMatchRequestId = null;
+    }
+    destroyDaily();
+    displayTopic('');
+    showState('home');
+  }
+
+  function dailyApi(action, roomName) {
+    var csrf = getCookie('csrftoken');
+    var body = { action: action };
+    if (roomName) body.room_name = roomName;
+    return fetch('{% url "w2w_daily_session" %}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'Accept': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function(r){ return r.json().then(function(d){ return { ok: r.ok, d: d }; }); });
+  }
+
+  function startDailyCall(roomUrl, token, shareUrl) {
+    var DailyIframe = window.DailyIframe || window.Daily;
+    if (!DailyIframe || !DailyIframe.createFrame || !dailyContainer) {
+      appendTranscript('Daily', 'Daily JS failed to load. Check network / ad blocker.', true);
+      return;
+    }
+    destroyDaily();
+    w2wPartnerUserIdsSeen = {};
+    var minimalUi = {
+      showLeaveButton: true,
+      showParticipantsBar: false,
+      showFullscreenButton: false,
+      showUserNameChangeUI: false,
+    };
+    dailyFrame = DailyIframe.createFrame(dailyContainer, Object.assign({
+      iframeStyle: { width: '100%', height: '600px', border: '0', borderRadius: '8px' }
+    }, minimalUi));
+    dailyFrame.on('joined-meeting', function() {
+      try {
+        if (typeof dailyFrame.setShowParticipantsBar === 'function') dailyFrame.setShowParticipantsBar(false);
+        if (typeof dailyFrame.setShowFullscreenButton === 'function') dailyFrame.setShowFullscreenButton(false);
+      } catch (e) {}
+      noteRemoteParticipantsFromFrame();
+      startGeminiVoiceCall({ aiReply: false, broadcastDaily: true });
+    });
+    dailyFrame.on('participant-joined', function (ev) {
+      var pt = ev && ev.participant;
+      var id = extractParticipantDjangoUserId(pt);
+      if (id != null && id !== currentUserId) w2wPartnerUserIdsSeen[id] = true;
+      if (id != null) {
+        var n = (pt && (pt.user_name || pt.userName || pt.name || pt.session_id || '')) || '';
+        if (n) participantNamesById[id] = String(n);
+      }
+      if (pt && pt.session_id) {
+        var sName = (pt.user_name || pt.userName || pt.name || '') || '';
+        if (sName) participantNamesBySession[String(pt.session_id)] = String(sName);
+      }
+    });
+    dailyFrame.on('left-meeting', function() {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      noteRemoteParticipantsFromFrame();
+      var partnerId = pickPostCallPartnerId();
+      stopLocalMicCapture();
+      destroyDaily(true);
+      clearTranscript();
+      displayTopic('');
+      showState('home');
+      if (dailyEnabled && partnerId) showPostCallModal(partnerId);
+    });
+    dailyFrame.on('app-message', function (ev) {
+      var d = (ev && ev.data) || {};
+      if (!d || d.type !== 'w2w-transcript') return;
+      if (String(d.sender_user_id || '') === String(currentUserId)) return;
+      var who = (d.speaker_name || '').trim() || resolveSpeakerName(ev);
+      var t = (d.text || '').trim();
+      if (t) appendTranscript(who || 'Partner', t, false);
+    });
+    dailyFrame.join(Object.assign({ url: roomUrl, token: token }, minimalUi)).catch(function(err){
+      appendTranscript('Daily', (err && err.message) ? err.message : 'Join failed', true);
+    });
+    if (dailyShare && dailyShareUrl && shareUrl) {
+      dailyShare.style.display = 'block';
+      dailyShareUrl.value = shareUrl;
+    }
+  }
+
+  function resetMatchSession() {
+    var csrf = getCookie('csrftoken');
+    return fetch('{% url "w2w_start_match" %}', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/json' },
+      body: '{}'
+    }).catch(function(){});
+  }
+
+  function randomMatchApi(action, requestId, preference) {
+    var csrf = getCookie('csrftoken');
+    var payload = { action: action };
+    if (requestId != null) payload.request_id = requestId;
+    if (preference) payload.preference = preference;
+    return fetch('{% url "w2w_random_match" %}', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().then(function (d) { return { ok: r.ok, d: d }; });
+    });
+  }
+
+  function startDailyByMode(createOrJoin, roomNameOpt, topicKey, topicPrompt) {
+    dailyApi(createOrJoin, roomNameOpt).then(function(res){
+      if (!res.ok || !res.d.room_url || !res.d.token) {
+        stopCall();
+        alert(res.d && res.d.error ? res.d.error : 'Daily setup failed. Check DAILY_API_KEY in .env.');
+        return;
+      }
+      var path = window.W2W_PAGE_URL || (window.location.pathname.split('?')[0] || '/w2w/');
+      var joinQs = 'join=' + encodeURIComponent(res.d.room_name);
+      var topicQs = topicKey ? ('&topic=' + encodeURIComponent(topicKey)) : '';
+      var share = window.location.origin + path + (path.indexOf('?') >= 0 ? '&' : '?') + joinQs + topicQs;
+      showState('matched');
+      displayTopic(topicKey || '', topicPrompt || '');
+      startDailyCall(res.d.room_url, res.d.token, share);
+    });
+  }
+
+  function recordNextChunk(opts) {
+    opts = opts || {};
+    if (!callActive || !callStream) return;
+    if (chunkTimer) { clearTimeout(chunkTimer); chunkTimer = null; }
+    var chunks = [];
+    var mr = new MediaRecorder(callStream);
+    mr.ondataavailable = function(e){ if (e.data.size) chunks.push(e.data); };
+    mr.onstop = function(){
+      var blob = new Blob(chunks, { type: 'audio/webm' });
+      var fd = new FormData();
+      fd.append('audio', blob, 'recording.webm');
+      fd.append('csrfmiddlewaretoken', getCookie('csrftoken'));
+      var partnerId = pickPostCallPartnerId();
+      if (partnerId) fd.append('partner_user_id', String(partnerId));
+      fetch('{% url "transcript" %}', { method: 'POST', body: fd })
+        .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, body: d }; }); })
+        .then(function(result){
+          var d = result.body;
+          var text = (d.text || '').trim();
+          if (text) {
+            if (opts.aiReply) return sendToAiAndAppend(text, true);
+            appendTranscript(currentUserName || 'You', text, false);
+            if (opts.broadcastDaily) broadcastTranscriptToPeers(text);
+            return;
+          }
+          if (!result.ok && d.error) appendTranscript('Voice', d.error, true);
+        })
+        .catch(function(){ appendTranscript('Voice', 'Transcript request failed.', true); })
+        .finally(function(){ if (callActive) recordNextChunk(opts); });
+    };
+    mr.start();
+    chunkTimer = setTimeout(function(){ if (mr.state === 'recording') mr.stop(); }, 5000);
+  }
+
+  function startGeminiVoiceCall(opts) {
+    opts = opts || {};
+    if (callActive) return;
+    callActive = true;
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+      callStream = stream;
+      recordNextChunk(opts);
+    }).catch(function(){
+      callActive = false;
+      appendTranscript('Voice', 'Microphone access denied.', true);
+    });
+  }
+
+  function startGeminiWithTopic(topicKey, topicPrompt) {
+    showState('matched');
+    displayTopic(topicKey || '', topicPrompt || '');
+    if (transcriptEmpty) transcriptEmpty.textContent = "You're in the call. Speak — audio is sent for transcription and Gemini replies.";
+    startGeminiVoiceCall({ aiReply: true, broadcastDaily: false });
+  }
+
+  function startRandomMatchingFlow(onMatched) {
+    clearTranscript();
+    showState('matching');
+    displayTopic('', '');
+    if (matchingTopicHintEl) matchingTopicHintEl.textContent = 'Matching with your preference...';
+    var pref = getSelectedPreference();
+    resetMatchSession().finally(function () {
+      randomMatchApi('start', null, pref).then(function (startRes) {
+        if (!startRes.ok || !startRes.d.request_id) {
+          stopCall();
+          alert(startRes.d && startRes.d.error ? startRes.d.error : 'Could not start matching.');
+          return;
+        }
+        activeMatchRequestId = startRes.d.request_id;
+        function restartCountdownWithPrompt() {
+          beginMatchingCountdown(function() {
+            showMatchingLimitModal(function() {
+              restartCountdownWithPrompt();
+            }, function() {
+              stopCall();
+            });
+          });
+        }
+        restartCountdownWithPrompt();
+        pollRandomMatch(onMatched);
+      });
+    });
+  }
+
+  function pollRandomMatch(onMatched) {
+    if (!activeMatchRequestId) return;
+    randomMatchApi('poll', activeMatchRequestId, null).then(function (res) {
+      if (!res.ok) {
+        stopCall();
+        alert(res.d && res.d.error ? res.d.error : 'Matching failed.');
+        return;
+      }
+      var d = res.d || {};
+      if (d.state === 'matched') {
+        clearMatchingTimers();
+        hideMatchLimitModal();
+        activeMatchRequestId = null;
+        onMatched(d.topic_key || '', d.topic_prompt || '');
+        return;
+      }
+      pollTimer = setTimeout(function () { pollRandomMatch(onMatched); }, 2000);
+    }).catch(function () {
+      pollTimer = setTimeout(function () { pollRandomMatch(onMatched); }, 2500);
+    });
+  }
+
+  if (modeButtons && modeButtons.length) {
+    for (var mb = 0; mb < modeButtons.length; mb++) {
+      modeButtons[mb].addEventListener('click', function () {
+        setMode(this.getAttribute('data-mode') || 'random');
+      });
+    }
+    setMode('random');
+  }
+
+  if (startBtn) {
+    startBtn.addEventListener('click', function(){
+      clearMatchingTimers();
+      hideMatchLimitModal();
+
+      if (dailyEnabled && selectedMode === 'friend') {
+        clearTranscript();
+        var friendTopic = pickRandomTopicKey();
+        var friendPrompt = getTopicPrompt(friendTopic, '');
+        displayTopic(friendTopic, friendPrompt);
+        resetMatchSession();
+        startDailyByMode('create', null, friendTopic, friendPrompt);
+        return;
+      }
+
+      if (dailyEnabled) {
+        startRandomMatchingFlow(function(topicKey, topicPrompt) { startDailyByMode('create', null, topicKey, topicPrompt); });
+      } else {
+        startRandomMatchingFlow(function(topicKey, topicPrompt) { startGeminiWithTopic(topicKey, topicPrompt); });
+      }
+    });
+  }
+  if (joinRoomBtn && dailyJoinRoom) {
+    joinRoomBtn.addEventListener('click', function(){
+      clearTranscript();
+      clearMatchingTimers();
+      hideMatchLimitModal();
+      resetMatchSession();
+      var joinTopicKey = dailyJoinTopic || pickRandomTopicKey();
+      var joinTopicPrompt = getTopicPrompt(joinTopicKey, dailyJoinTopicPrompt);
+      startDailyByMode('join', dailyJoinRoom, joinTopicKey, joinTopicPrompt);
+    });
+  }
+  if (dailyCopyBtn && dailyShareUrl) {
+    dailyCopyBtn.addEventListener('click', function(){
+      dailyShareUrl.select();
+      try { document.execCommand('copy'); } catch (e) {}
+    });
+  }
+  if (endCallBtn) endCallBtn.addEventListener('click', stopCall);
+
+  var postModal = document.getElementById('w2wPostCallModal');
+  if (postModal) {
+    postModal.addEventListener('click', function (ev) {
+      if (ev.target === postModal) hidePostCallModal();
+    });
+    var postPanel = document.getElementById('w2wPostCallPanel');
+    if (postPanel) postPanel.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    var pc = document.getElementById('w2wPostCallClose');
+    var pd = document.getElementById('w2wPostCallDismiss');
+    if (pc) pc.addEventListener('click', function (e) { e.stopPropagation(); hidePostCallModal(); });
+    if (pd) pd.addEventListener('click', function (e) { e.stopPropagation(); hidePostCallModal(); });
+    var pf = document.getElementById('w2wPostCallFollow');
+    if (pf) pf.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var pid = pf.dataset.partnerId;
+      if (!pid) return;
+      var fd = new FormData();
+      fd.append('csrfmiddlewaretoken', getCookie('csrftoken'));
+      var followUrl = '/user/' + encodeURIComponent(pid) + '/follow/';
+      fetch(followUrl, {
+        method: 'POST',
+        body: fd,
+        headers: { 'X-CSRFToken': getCookie('csrftoken') },
+        credentials: 'same-origin'
+      }).then(function (r) {
+        if (r.ok || r.status === 302) {
+          pf.style.display = 'none';
+          var fl = document.getElementById('w2wPostCallFollowing');
+          if (fl) fl.style.display = 'inline';
+        }
+      });
+    });
+  }
+})();
+</script>
+{% endblock %}

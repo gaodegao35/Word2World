@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Room {{ room_id }} — W2W{% endblock %}
+{% block content %}
+<div class="card">
+  <a href="{% url 'room_list' %}" class="btn btn-ghost" style="align-self: flex-start; margin-bottom: 16px;">← Back to channels</a>
+  <h2 style="margin: 0 0 12px;">Room: {{ room_id }}</h2>
+  <p style="color: var(--text-muted);">Chat messages and voice UI can be added here (e.g. WebSockets or polling).</p>
+</div>
+{% endblock %}

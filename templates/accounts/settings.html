@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Settings — W2W{% endblock %}
+{% block content %}
+<div class="settings-page">
+  <h2 class="settings-page-heading">Settings</h2>
+  <section class="card settings-section">
+    <h3>Notification preferences</h3>
+    <p>Choose what you want to be notified about.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="settings-checkboxes">
+        <div class="settings-check-row">
+          <span class="settings-check-wrap"><input type="checkbox" id="settings-notify-follow" name="notify_follow" {% if notification_settings.notify_follow %}checked{% endif %}></span>
+          <label for="settings-notify-follow">New followers</label>
+        </div>
+        <div class="settings-check-row">
+          <span class="settings-check-wrap"><input type="checkbox" id="settings-notify-like" name="notify_like" {% if notification_settings.notify_like %}checked{% endif %}></span>
+          <label for="settings-notify-like">Likes on your posts</label>
+        </div>
+        <div class="settings-check-row">
+          <span class="settings-check-wrap"><input type="checkbox" id="settings-notify-comment" name="notify_comment" {% if notification_settings.notify_comment %}checked{% endif %}></span>
+          <label for="settings-notify-comment">Comments on your posts</label>
+        </div>
+        <div class="settings-check-row">
+          <span class="settings-check-wrap"><input type="checkbox" id="settings-notify-message" name="notify_message" {% if notification_settings.notify_message %}checked{% endif %}></span>
+          <label for="settings-notify-message">New messages</label>
+        </div>
+      </div>
+      <div class="settings-actions">
+        <button type="submit" class="btn btn-primary">Save preferences</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card settings-section">
+    <h3>Account</h3>
+    <div class="settings-account-actions">
+      <form method="post" action="{% url 'logout' %}" style="display: inline;" id="logout-form">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary">Log out</button>
+      </form>
+      <form method="post" style="display: inline;" onsubmit="return confirm('Permanently delete your account? This cannot be undone.');">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete_account">
+        <button type="submit" class="btn btn-ghost" style="color: #ed4245;">Delete account</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

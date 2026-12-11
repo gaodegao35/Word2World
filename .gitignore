@@ -1,0 +1,28 @@
+# Python / Django
+.env
+.env.local
+*.pyc
+__pycache__/
+venv/
+.venv/
+db.sqlite3
+staticfiles/
+media/
+
+# Logs
+logs
+*.log
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+config.ini

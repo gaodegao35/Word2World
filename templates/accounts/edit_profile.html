@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{% block title %}Edit profile — W2W{% endblock %}
+{% block content %}
+<div class="card user-profile-card profile-edit-card">
+  <header class="profile-edit-header">
+    <h2 class="profile-edit-title">Edit profile</h2>
+    <p class="profile-edit-intro">Update how others see you and your language goals. You can change this anytime.</p>
+  </header>
+
+  <form id="edit-profile-form" method="post" enctype="multipart/form-data" action="{% url 'edit_profile' %}">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <ul class="errorlist" style="margin-bottom: 16px;">
+        {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+
+    <section class="profile-edit-section" aria-labelledby="sec-identity">
+      <h3 id="sec-identity" class="profile-edit-section-title">Basic identity</h3>
+      <p class="profile-edit-hint">Name and contact shown on your account.</p>
+      <div class="form-row profile-edit-row">
+        <div class="form-group">
+          <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+          {{ form.first_name }}
+          {{ form.first_name.errors }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+          {{ form.last_name }}
+          {{ form.last_name.errors }}
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="{{ form.nickname.id_for_label }}">{{ form.nickname.label }} <span class="profile-edit-req">*</span></label>
+        {{ form.nickname }}
+        {% if form.nickname.help_text %}<p class="profile-edit-hint">{{ form.nickname.help_text }}</p>{% endif %}
+        {{ form.nickname.errors }}
+      </div>
+      <div class="form-group">
+        <label for="{{ form.email.id_for_label }}">{{ form.email.label }} <span class="profile-edit-req">*</span></label>
+        {{ form.email }}
+        {{ form.email.errors }}
+      </div>
+    </section>
+
+    <section class="profile-edit-section" aria-labelledby="sec-lang">
+      <h3 id="sec-lang" class="profile-edit-section-title">Language profile</h3>
+      <p class="profile-edit-hint">Helps match you with the right practice partners.</p>
+      <div class="form-group">
+        <label for="{{ form.native_lang.id_for_label }}">{{ form.native_lang.label }} <span class="profile-edit-req">*</span></label>
+        {{ form.native_lang }}
+        {% if form.native_lang.help_text %}<p class="profile-edit-hint">{{ form.native_lang.help_text }}</p>{% endif %}
+        {{ form.native_lang.errors }}
+      </div>
+      <div class="form-group">
+        <label for="{{ form.learning_langs.id_for_label }}">{{ form.learning_langs.label }}</label>
+        {{ form.learning_langs }}
+        {% if form.learning_langs.help_text %}<p class="profile-edit-hint">{{ form.learning_langs.help_text }}</p>{% endif %}
+        {{ form.learning_langs.errors }}
+      </div>
+      <div class="form-group">
+        <label for="{{ form.language_level.id_for_label }}">{{ form.language_level.label }} <span class="profile-edit-req">*</span></label>
+        {{ form.language_level }}
+        {% if form.language_level.help_text %}<p class="profile-edit-hint">{{ form.language_level.help_text }}</p>{% endif %}
+        {{ form.language_level.errors }}
+      </div>
+    </section>
+
+    <section class="profile-edit-section" aria-labelledby="sec-personal">
+      <h3 id="sec-personal" class="profile-edit-section-title">Optional personal details</h3>
+      <p class="profile-edit-hint">Skip these if you prefer; you can add them later.</p>
+      <div class="form-row profile-edit-row">
+        <div class="form-group">
+          <label for="{{ form.user_birthday.id_for_label }}">{{ form.user_birthday.label }}</label>
+          {{ form.user_birthday }}
+          {{ form.user_birthday.errors }}
+        </div>
+        <div class="form-group">
+          <label for="{{ form.nationality.id_for_label }}">{{ form.nationality.label }}</label>
+          {{ form.nationality }}
+          {{ form.nationality.errors }}
+        </div>
+      </div>
+    </section>
+
+    <section class="profile-edit-section" aria-labelledby="sec-photo">
+      <h3 id="sec-photo" class="profile-edit-section-title">Profile image</h3>
+      <p class="profile-edit-hint">Upload a photo, or paste an image URL if you do not upload a file.</p>
+      <div class="form-group">
+        <label>Photo upload</label>
+        {% if profile.avatar_url %}
+          <p class="profile-edit-avatar-preview"><img src="{{ profile.avatar_url }}" alt="Current avatar" width="80" height="80"></p>
+        {% endif %}
+        <input type="file" name="avatar" accept="image/*" id="id_avatar">
+        <p class="profile-edit-hint">JPG, PNG, or GIF. Max size depends on server limits.</p>
+      </div>
+      <div class="form-group">
+        <label for="{{ form.profile_photo.id_for_label }}">{{ form.profile_photo.label }}</label>
+        {{ form.profile_photo }}
+        {% if form.profile_photo.help_text %}<p class="profile-edit-hint">{{ form.profile_photo.help_text }}</p>{% endif %}
+        {{ form.profile_photo.errors }}
+      </div>
+    </section>
+
+    <section class="profile-edit-section" aria-labelledby="sec-about">
+      <h3 id="sec-about" class="profile-edit-section-title">About you</h3>
+      <div class="form-group">
+        <label for="{{ form.bio.id_for_label }}">{{ form.bio.label }}</label>
+        {{ form.bio }}
+        {{ form.bio.errors }}
+      </div>
+    </section>
+
+    <ul class="errorlist" id="form-errors" style="display: none;"></ul>
+    <div class="profile-edit-actions">
+      <button type="submit" class="btn btn-primary" id="edit-profile-btn">Save profile</button>
+      <a href="{% url 'profile' %}" class="btn btn-ghost">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+<script>
+  (function() {
+    var $form = $('#edit-profile-form');
+    $form.on('submit', function(e) {
+      e.preventDefault();
+      var $btn = $('#edit-profile-btn');
+      var $formErrors = $('#form-errors');
+      $formErrors.hide().empty();
+      $btn.prop('disabled', true).text('Saving…');
+      var formData = new FormData($form[0]);
+      $.ajax({
+        url: $form.attr('action'),
+        type: 'POST',
+        data: formData,
+        processData: false,
+        contentType: false,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        dataType: 'json'
+      }).done(function(data) {
+        if (data.success && data.redirect) {
+          window.location.href = data.redirect;
+          return;
+        }
+        $btn.prop('disabled', false).text('Save profile');
+      }).fail(function(xhr) {
+        $btn.prop('disabled', false).text('Save profile');
+        if (xhr.status === 400 && xhr.responseJSON) {
+          var d = xhr.responseJSON;
+          if (d.field_errors) {
+            $.each(d.field_errors, function(_, errs) {
+              $.each(errs, function(_, msg) { $formErrors.append('<li>' + msg + '</li>'); });
+            });
+          }
+          if (d.errors && d.errors.length) {
+            $.each(d.errors, function(_, msg) { $formErrors.append('<li>' + msg + '</li>'); });
+          }
+          if ($formErrors.children().length) $formErrors.show();
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

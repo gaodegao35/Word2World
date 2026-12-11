@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Notifications — W2W{% endblock %}
+{% block content %}
+<a href="{% url 'w2w_main' %}" class="btn btn-ghost" style="align-self: flex-start; margin-bottom: 16px;">← Back</a>
+<h2 style="margin: 0 0 20px;">Notifications</h2>
+<div class="card">
+  {% for n in notifications %}
+    <div class="notif-item {% if not n.read %}unread{% endif %}" style="padding: 12px 0; border-bottom: 1px solid var(--border);">
+      {% if n.link %}
+        <a href="{% url 'mark_notification_read' n.pk %}">{{ n.text }}</a>
+      {% else %}
+        <span>{{ n.text }}</span>
+      {% endif %}
+      <span style="font-size: 12px; color: var(--text-muted);">{{ n.created_at|date:"M j, H:i" }}</span>
+    </div>
+  {% empty %}
+    <p class="notif-empty">No notifications.</p>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}{{ profile.display_name }} — W2W{% endblock %}
+{% block content %}
+<div class="card user-profile-card">
+  <a href="{% url 'feed' %}" class="btn btn-ghost" style="align-self: flex-start; margin-bottom: 16px;">← Back</a>
+  <div class="user-profile-header">
+    <div class="user-profile-avatar">
+      {% if profile.avatar_url %}
+        <img src="{{ profile.avatar_url }}" alt="">
+      {% elif profile.profile_photo %}
+        <img src="{{ profile.profile_photo }}" alt="">
+      {% else %}
+        <span>{{ profile.display_name|slice:":1"|upper }}</span>
+      {% endif %}
+    </div>
+    <div style="flex: 1;">
+      <h2 style="margin: 0 0 4px;">{{ profile.display_name }}</h2>
+      <p style="margin: 0; color: var(--text-muted); font-size: 14px;">@{{ other.username }}</p>
+      <p style="margin: 8px 0 0;">
+        <a href="{% url 'user_followers_list' other.id %}"><strong>{{ follower_count }}</strong> followers</a>
+        ·
+        <a href="{% url 'user_following_list' other.id %}"><strong>{{ following_count }}</strong> following</a>
+      </p>
+    </div>
+  </div>
+  {% if profile.bio %}<p style="margin: 0 0 16px; color: var(--text-muted);">{{ profile.bio }}</p>{% endif %}
+  <div class="user-profile-lang-meta">
+    <p>Speaks: {{ profile.get_native_lang_display|default:profile.native_lang }}</p>
+    <p>Learning: {% if profile.learning_langs %}{{ profile.get_learning_langs_display }}{% else %}—{% endif %}</p>
+    <p>Level: {{ profile.get_language_level_display }}</p>
+  </div>
+  {% if other != user %}
+    <form method="post" action="{% if is_following %}{% url 'unfollow_user' other.id %}{% else %}{% url 'follow_user' other.id %}{% endif %}" style="margin-top: 16px;">
+      {% csrf_token %}
+      <button type="submit" class="btn {% if is_following %}btn-secondary{% else %}btn-primary{% endif %}">{% if is_following %}Unfollow{% else %}Follow{% endif %}</button>
+    </form>
+    <p style="margin-top: 12px;"><a href="{% url 'start_chat' other.id %}" class="btn btn-ghost">Message</a></p>
+  {% endif %}
+  <section style="margin-top: 24px;">
+    <h3 style="margin: 0 0 12px; font-size: 16px;">Posts</h3>
+    {% for post in user_posts %}
+      <a href="{% url 'post_detail' post.id %}" style="display: block; padding: 8px 0; border-bottom: 1px solid var(--border); color: inherit;">{{ post.content|truncatewords:15 }}</a>
+    {% empty %}
+      <p style="color: var(--text-muted);">No posts yet.</p>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

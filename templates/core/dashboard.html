@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — W2W{% endblock %}
+{% block content %}
+<h2 style="margin: 0 0 8px; font-size: 20px; font-weight: 600;">Dashboard</h2>
+<p style="color: var(--text-muted); margin-bottom: 20px;">Welcome, {{ user.username }}. Choose a section from the sidebar.</p>
+<div class="card">
+  <p><a href="{% url 'feed' %}">Community Feed</a> — See and create posts.</p>
+  <p><a href="{% url 'room_list' %}">Chat Rooms</a> — Direct and group chats.</p>
+  <p><a href="{% url 'live_placeholder' %}">Voice / Live</a> — Join voice rooms.</p>
+  <p><a href="{% url 'profile' %}">Profile</a> — View and edit your profile.</p>
+  <p><a href="{% url 'notifications' %}">Notifications</a> — Friend requests and updates.</p>
+</div>
+{% endblock %}

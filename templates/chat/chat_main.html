@@ -1,0 +1,299 @@
+{% extends 'base.html' %}
+{% block title %}Chat — W2W{% endblock %}
+{% block content %}
+<div class="chat-layout">
+  <div class="chat-left">
+    <div class="chat-search chat-search-header">
+      <form method="get" action="{% url 'chat_main' %}" id="chatSearchForm" class="chat-search-form">
+        <div class="search-wrap" style="width: 100%;">
+          <input type="search" name="q" id="chatSearchInput" value="{{ query }}" placeholder="Search nickname or username..." autocomplete="off">
+          {% if selected_user %}<input type="hidden" name="with" value="{{ selected_user.id }}">{% endif %}
+          <ul class="search-suggestions" id="chatSuggestions" style="display: none;"></ul>
+        </div>
+      </form>
+      <button type="button" id="openChatModal" class="chat-new-btn" title="Start a new chat" aria-label="Start a new chat">+</button>
+    </div>
+    <div class="chat-partner-list">
+      {% for p in partners %}
+        <a href="{% url 'chat_main' %}?with={{ p.id }}{% if query %}&q={{ query }}{% endif %}" class="chat-partner-item {% if selected_user and selected_user.id == p.id %}selected{% endif %}">
+          {{ p.profile.display_name|default:p.username }} (@{{ p.username }})
+        </a>
+      {% empty %}
+        <p style="padding: 16px; color: var(--text-muted);">No conversations yet. Search for a user to start chatting, or go to their profile and click Message.</p>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="chat-right">
+    {% if selected_user %}
+      <div class="chat-thread-header">
+        <a href="{% url 'user_profile' selected_user.id %}" class="chat-thread-user-link">{{ selected_user.profile.display_name|default:selected_user.username }}</a>
+        <span class="chat-thread-username">@{{ selected_user.username }}</span>
+      </div>
+      <div class="chat-thread-body">
+      <div class="chat-messages" id="chatMessages">
+        {% for msg in chat_messages %}
+          <div class="chat-msg-row {% if msg.sender_id == request.user.id %}mine{% else %}theirs{% endif %}">
+            {% if msg.sender_id != request.user.id %}
+              <div class="chat-msg-avatar" aria-hidden="true">
+                {% if msg.sender.profile.avatar_url %}
+                  <img src="{{ msg.sender.profile.avatar_url }}" alt="{{ msg.sender.profile.display_name|default:msg.sender.username }}">
+                {% elif msg.sender.profile.profile_photo %}
+                  <img src="{{ msg.sender.profile.profile_photo }}" alt="{{ msg.sender.profile.display_name|default:msg.sender.username }}">
+                {% else %}
+                  <span>{{ msg.sender.profile.display_name|default:msg.sender.username|slice:":1"|upper }}</span>
+                {% endif %}
+              </div>
+            {% endif %}
+            <div class="chat-msg-main">
+              {% if msg.sender_id != request.user.id %}
+                <div class="chat-msg-sender">{{ msg.sender.profile.display_name|default:msg.sender.username }}</div>
+              {% endif %}
+              <div class="chat-msg-bubble-wrap">
+                <div class="chat-msg-bubble {% if msg.sender_id == request.user.id %}mine{% else %}theirs{% endif %}">
+                  <p class="chat-msg-text">{{ msg.content }}</p>
+                </div>
+              </div>
+              <div class="chat-msg-translation" id="chat-trans-{{ msg.id }}" style="display: none;"></div>
+              <div class="chat-msg-meta">
+                <div class="chat-msg-time">{{ msg.created_at|date:"M j, H:i" }}</div>
+                <div class="chat-translate-wrap">
+                  <button type="button" class="translate-icon-btn chat-msg-translate" data-text="{{ msg.content|escape }}" data-target="chat-trans-{{ msg.id }}" title="Choose language and translate" aria-label="Choose translation language" aria-haspopup="listbox" aria-expanded="false" aria-controls="chat-trans-menu-{{ msg.id }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M17 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M3 11V9a4 4 0 0 1 4-4h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M7 23l-4-4 4-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M21 13v2a4 4 0 0 1-4 4H3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
+                  <div class="chat-translate-menu" id="chat-trans-menu-{{ msg.id }}" aria-label="Translation language options">
+                    <button type="button" class="chat-translate-option" data-lang="{{ user_learning_lang|escape }}">Learning ({{ user_learning_lang }})</button>
+                    <button type="button" class="chat-translate-option" data-lang="{{ user_native_lang|escape }}">Native ({{ user_native_lang }})</button>
+                    <div class="chat-translate-divider"></div>
+                    {% for lang in supported_translate_langs %}
+                      <button type="button" class="chat-translate-option" data-lang="{{ lang|escape }}">{{ lang }}</button>
+                    {% endfor %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        {% empty %}
+          <p class="chat-empty-thread">No messages yet. Say hello to start the conversation.</p>
+        {% endfor %}
+      </div>
+      </div>
+      <div class="chat-form chat-composer">
+        <form method="post" action="{% url 'chat_main' %}?with={{ selected_user.id }}">
+          {% csrf_token %}
+          <textarea id="chatComposerInput" name="content" placeholder="Type a message..." rows="1" required></textarea>
+          <button type="submit" class="btn btn-primary">Send</button>
+        </form>
+      </div>
+    {% else %}
+      <div style="flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-muted);">
+        <p>Select a conversation from the left, or search for a user to start chatting.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<div id="chatStartModal" class="chat-modal-overlay" style="display: none;" aria-modal="true" role="dialog" aria-labelledby="chatStartModalTitle">
+  <div class="chat-modal-panel" role="document">
+    <div class="chat-modal-header">
+      <h3 id="chatStartModalTitle">Start a new chat</h3>
+      <button type="button" id="closeChatModal" class="btn btn-ghost chat-modal-close" aria-label="Close">×</button>
+    </div>
+    <div class="chat-modal-search-wrap">
+      <input type="search" id="chatModalSearchInput" placeholder="Search users..." autocomplete="off">
+    </div>
+    <div class="chat-modal-list" id="chatModalList">
+      {% for u in modal_candidates %}
+        <a href="{% url 'chat_main' %}?with={{ u.id }}" class="chat-modal-user" data-search="{{ u.profile.display_name|default:u.username|lower }} {{ u.username|lower }}">
+          <div class="chat-modal-user-avatar" aria-hidden="true">
+            {% if u.profile.avatar_url %}
+              <img src="{{ u.profile.avatar_url }}" alt="{{ u.profile.display_name|default:u.username }}">
+            {% elif u.profile.profile_photo %}
+              <img src="{{ u.profile.profile_photo }}" alt="{{ u.profile.display_name|default:u.username }}">
+            {% else %}
+              <span>{{ u.profile.display_name|default:u.username|slice:":1"|upper }}</span>
+            {% endif %}
+          </div>
+          <div class="chat-modal-user-meta">
+            <div class="chat-modal-user-name">{{ u.profile.display_name|default:u.username }}</div>
+            <div class="chat-modal-user-username">@{{ u.username }}</div>
+          </div>
+        </a>
+      {% empty %}
+        <p class="chat-modal-empty">No users available yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var input = document.getElementById('chatSearchInput');
+  var list = document.getElementById('chatSuggestions');
+  var timeout;
+  if (!input || !list) return;
+  function showSuggestions(results) {
+    list.innerHTML = '';
+    if (results.length === 0) { list.style.display = 'none'; return; }
+    results.forEach(function(r) {
+      var a = document.createElement('a');
+      a.href = '/chat/?with=' + r.id;
+      a.textContent = r.display_name;
+      var span = document.createElement('span');
+      span.className = 'suggest-username';
+      span.textContent = ' @' + r.username;
+      a.appendChild(span);
+      var li = document.createElement('li');
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+    list.style.display = 'block';
+  }
+  function fetchSuggestions() {
+    var q = input.value.trim();
+    if (q.length < 1) { list.style.display = 'none'; return; }
+    fetch('/chat/suggest/?q=' + encodeURIComponent(q))
+      .then(function(res) { return res.json(); })
+      .then(function(data) { showSuggestions(data.results || []); })
+      .catch(function() { list.style.display = 'none'; });
+  }
+  input.addEventListener('input', function() {
+    clearTimeout(timeout);
+    timeout = setTimeout(fetchSuggestions, 200);
+  });
+  input.addEventListener('focus', function() { if (list.children.length) list.style.display = 'block'; });
+  document.addEventListener('click', function(e) {
+    if (!input.contains(e.target) && !list.contains(e.target)) list.style.display = 'none';
+  });
+})();
+
+function getCookie(n){var c=document.cookie.match('(^| )'+n+'=([^;]+)');return c?decodeURIComponent(c[2]):null;}
+function closeTranslateMenus() {
+  document.querySelectorAll('.chat-translate-wrap.open').forEach(function(wrap) {
+    wrap.classList.remove('open');
+    var btn = wrap.querySelector('.chat-msg-translate');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function translateMessage(btn, targetLang) {
+  var text = btn.getAttribute('data-text');
+  var target = document.getElementById(btn.getAttribute('data-target'));
+  if (!text || !target || !targetLang) return;
+  target.style.display = 'block';
+  target.textContent = 'Translating to ' + targetLang + '...';
+  fetch('/community/translate/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': getCookie('csrftoken'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text, target_lang: targetLang })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    target.textContent = (d.translated ? ('Translated to ' + targetLang + ': ' + d.translated) : (d.error || 'Translation failed.'));
+  }).catch(function(){ target.textContent = 'Request failed.'; });
+}
+
+document.querySelectorAll('.chat-translate-wrap').forEach(function(wrap){
+  var btn = wrap.querySelector('.chat-msg-translate');
+  var menu = wrap.querySelector('.chat-translate-menu');
+  if (!btn || !menu) return;
+
+  btn.addEventListener('click', function(e){
+    e.preventDefault();
+    var isOpen = wrap.classList.contains('open');
+    closeTranslateMenus();
+    if (!isOpen) {
+      wrap.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+    }
+  });
+
+  menu.querySelectorAll('.chat-translate-option').forEach(function(option){
+    option.addEventListener('click', function(e){
+      e.preventDefault();
+      var lang = option.getAttribute('data-lang');
+      closeTranslateMenus();
+      translateMessage(btn, lang);
+    });
+  });
+});
+
+document.addEventListener('click', function(e){
+  if (!e.target.closest('.chat-translate-wrap')) closeTranslateMenus();
+});
+
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') closeTranslateMenus();
+});
+
+(function() {
+  var form = document.querySelector('.chat-form form');
+  var composer = document.getElementById('chatComposerInput');
+  if (!form || !composer) return;
+
+  function autoResize() {
+    composer.style.height = 'auto';
+    composer.style.height = Math.min(composer.scrollHeight, 140) + 'px';
+  }
+
+  composer.addEventListener('input', autoResize);
+  autoResize();
+
+  composer.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter') return;
+    if (e.shiftKey) return;
+    e.preventDefault();
+    if (!composer.value.trim()) return;
+    form.requestSubmit();
+  });
+})();
+
+(function() {
+  var messages = document.getElementById('chatMessages');
+  if (messages) {
+    messages.scrollTop = messages.scrollHeight;
+  }
+})();
+
+(function() {
+  var modal = document.getElementById('chatStartModal');
+  var openBtn = document.getElementById('openChatModal');
+  var closeBtn = document.getElementById('closeChatModal');
+  var searchInput = document.getElementById('chatModalSearchInput');
+  var users = Array.prototype.slice.call(document.querySelectorAll('.chat-modal-user'));
+  if (!modal || !openBtn || !closeBtn || !searchInput) return;
+
+  function openModal() {
+    modal.style.display = 'flex';
+    searchInput.value = '';
+    users.forEach(function(user){ user.style.display = 'flex'; });
+    searchInput.focus();
+  }
+
+  function closeModal() {
+    modal.style.display = 'none';
+  }
+
+  openBtn.addEventListener('click', openModal);
+  closeBtn.addEventListener('click', closeModal);
+
+  modal.addEventListener('click', function(e) {
+    if (e.target === modal) closeModal();
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
+  });
+
+  searchInput.addEventListener('input', function() {
+    var q = searchInput.value.trim().toLowerCase();
+    users.forEach(function(user) {
+      var hay = user.getAttribute('data-search') || '';
+      user.style.display = hay.indexOf(q) !== -1 ? 'flex' : 'none';
+    });
+  });
+})();
+</script>
+{% endblock %}
