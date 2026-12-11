@@ -2,7 +2,7 @@
 
 A language-exchange web app where learners practise with real people. Its core feature, **W2W**, pairs you at random with a partner who speaks the language you are learning, starts a video or voice call, and shows a live transcript in both languages. Around it: a community feed, direct messages with translation, follows and notifications.
 
-Built in March 2026 by a team of four for Carnegie Mellon's Web Application Development course. The course's original repository was removed when the term ended, so this is a clean copy of the final code without its history; the live demo is no longer online.
+A team project for Carnegie Mellon's Web Application Development course (March 2026). The course's original repository was removed when the term ended, so this is a clean copy of the final code without its history; the live demo is no longer online.
 
 ![The W2W screen with the Start matching button](docs/screenshots/w2w-match.png)
 
@@ -17,10 +17,6 @@ Built in March 2026 by a team of four for Carnegie Mellon's Web Application Deve
 3. **Talk.** The call opens in a Daily.co video room, with live captions in the transcript panel. Without a Daily key, the app falls back to a voice chat with Gemini.
 4. **After the call,** follow your partner to keep in touch.
 5. **Community and Chat:** post in any language, filter the feed by language or by people you follow, and translate posts, comments and messages with one click.
-
-## Gaode Gao's part
-
-The other parts were built by three teammates. Gaode built the first version of the app (the first front end, then the move to Django with the Gemini API) and the W2W feature: random teach/learn matching, the Daily.co video room, the live and multi-language transcript, the follow-your-partner prompt after a call, and language levels.
 
 ## Run it locally
 
